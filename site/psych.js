@@ -1,21 +1,32 @@
 /*
- * Psychedelic toon layer: a boiling background of hand-inked motifs (eyes that
- * follow the pointer and blink, undulating snakes, melting smileys, spinning
- * flowers, mushrooms, sparkles) and a jittery cartoon cursor.
+ * Psychedelic toon layer: a wallpaper in three depth layers (far, mid, near)
+ * that shift with the pointer for parallax. Stars drift across it and snakes
+ * slither across it; eyes, melting smileys, flowers, dancing mushrooms and
+ * skulls sprouting mushrooms and flowers stay put and watch the pointer. Also
+ * the jittery cartoon cursor, and tap-to-open for portals on touch screens.
  *
- * Everything here is decoration. Without this script the page still reads and
- * works; the native cursor is only hidden once the custom one exists.
+ * Everything here is decoration. Without this script the page still works; the
+ * native cursor is only hidden once the custom one exists.
  *
- * Motion runs "on twos" at 12 fps, the way a 90s TV cartoon was shot, so the
- * jitter is a choice, not a dropped frame.
+ * Body motion (snakes, cursor boil) runs "on twos" at 12 fps, the way a 90s TV
+ * cartoon was shot, so the jitter is a choice, not a dropped frame.
  */
 (() => {
   "use strict";
 
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const canHover = matchMedia("(hover: hover)").matches;
   const finePointer = matchMedia("(hover: hover) and (pointer: fine)").matches;
   const TICK_MS = 1000 / 12;
-  const CLICKABLE = "a[href], button, [role='button'], summary, label, select";
+  const CLICKABLE = "a[href], button, [role='button'], summary, label, select, .portal";
+
+  const PAD = 48; // how far each layer overhangs the screen: `#psych-bg .layer` inset
+  const PARALLAX = 34; // px the nearest layer shifts at the screen's edge
+  const LAYERS = [
+    { name: "far", depth: 0.25 },
+    { name: "mid", depth: 0.55 },
+    { name: "near", depth: 1 },
+  ];
 
   const C = {
     ink: "#0a0a0a",
@@ -29,7 +40,7 @@
     pink: "#ff7eb6",
   };
 
-  const mouse = { x: innerWidth / 2, y: innerHeight * 0.4 };
+  const pointer = { x: innerWidth / 2, y: innerHeight / 2 };
 
   // Seeded so the same window size always draws the same wallpaper.
   function rng(seed) {
@@ -68,6 +79,28 @@
     );
   }
 
+  // A thick ink line with a coloured core: stems, arms.
+  function tube(d, color, outer, inner) {
+    const cap = 'fill="none" stroke-linecap="round" stroke-linejoin="round"';
+    return (
+      `<path d="${d}" ${cap} stroke="${C.ink}" stroke-width="${outer}"/>` +
+      `<path d="${d}" ${cap} stroke="${color}" stroke-width="${inner}"/>`
+    );
+  }
+
+  const delay = (r, period) => `style="animation-delay:${f(-r() * period)}s"`;
+
+  // Two blinking eyes that look at the pointer, for any face.
+  function face(r, { dx, y, rx, ry, mx, my, reach }) {
+    return (
+      `<g class="tracker" data-mx="${mx}" data-my="${my}" data-reach="${reach}">` +
+      `<g class="pupil"><g class="blinker">` +
+      `<ellipse cx="${-dx}" cy="${y}" rx="${rx}" ry="${ry}" fill="${C.ink}"/>` +
+      `<ellipse cx="${dx}" cy="${y}" rx="${rx}" ry="${ry}" fill="${C.ink}"/>` +
+      `</g></g></g>`
+    );
+  }
+
   let clipId = 0;
 
   // Every motif is drawn around (0,0) and fits a ~150 unit box. A `.tracker`
@@ -90,20 +123,24 @@
       );
     },
 
+    // Drips sag longer and longer, a drop lets go, the drip snaps back. The
+    // drip and its drop share an animation delay, so they stay in step.
     smiley(r) {
       let shapes = '<circle r="56"/>';
+      let drops = "";
       for (const x of [-32, -6, 24]) {
-        shapes += `<rect x="${x - 9}" y="24" width="18" height="${f(40 + r() * 45)}" rx="9"/>`;
+        const h = 30 + r() * 25;
+        const sync = delay(r, 4.8);
+        shapes += `<rect class="drip" ${sync} x="${x - 9}" y="24" width="18" height="${f(h)}" rx="9"/>`;
+        drops +=
+          `<g transform="translate(${x} ${f(24 + h * 1.9 - 4)})"><g class="drop" ${sync}>` +
+          `<circle r="8" fill="${C.ink}"/><circle r="4.5" fill="${C.yellow}"/></g></g>`;
       }
       return (
+        drops +
         inked(shapes, C.yellow, 11) +
-        `<g class="tracker" data-mx="9" data-my="7" data-reach="260">` +
-        `<g class="pupil"><g class="blinker">` +
-        `<ellipse cx="-19" cy="-14" rx="6.5" ry="12" fill="${C.ink}"/>` +
-        `<ellipse cx="19" cy="-14" rx="6.5" ry="12" fill="${C.ink}"/>` +
-        `</g></g>` +
-        `<path d="M-32,8 Q0,44 32,8" fill="none" stroke="${C.ink}" stroke-width="6" stroke-linecap="round"/>` +
-        `</g>`
+        face(r, { dx: 19, y: -14, rx: 6.5, ry: 12, mx: 9, my: 7, reach: 260 }) +
+        `<path d="M-32,8 Q-10,38 4,30 Q20,24 32,8" fill="none" stroke="${C.ink}" stroke-width="6" stroke-linecap="round"/>`
       );
     },
 
@@ -115,32 +152,70 @@
       return (
         `<g class="spin">${inked(petals, pick(r, [C.green, C.blue, C.purple, C.pink]), 10)}</g>` +
         `<circle r="27" fill="${C.orange}" stroke="${C.ink}" stroke-width="5"/>` +
-        `<g class="tracker" data-mx="5" data-my="4" data-reach="240">` +
-        `<g class="pupil"><g class="blinker">` +
-        `<circle cx="-9" cy="-5" r="4.5" fill="${C.ink}"/><circle cx="9" cy="-5" r="4.5" fill="${C.ink}"/>` +
-        `</g></g>` +
-        `<path d="M-11,7 Q0,17 11,7" fill="none" stroke="${C.ink}" stroke-width="4" stroke-linecap="round"/>` +
-        `</g>`
+        face(r, { dx: 9, y: -5, rx: 4.5, ry: 4.5, mx: 5, my: 4, reach: 240 }) +
+        `<path d="M-11,7 Q0,17 11,7" fill="none" stroke="${C.ink}" stroke-width="4" stroke-linecap="round"/>`
       );
     },
 
     sparkle(r) {
-      const fill = pick(r, [C.purple, C.blue, C.red, C.green]);
+      const fill = pick(r, [C.purple, C.blue, C.red, C.green, C.yellow]);
       return (
-        `<g class="twinkle" style="animation-delay:${f(-r() * 2)}s">` +
+        `<g class="twinkle" ${delay(r, 1.5)}>` +
         `<path d="${sparklePath(38)}" fill="${fill}" stroke="${C.ink}" stroke-width="5" stroke-linejoin="round"/>` +
         `</g>`
       );
     },
 
+    // Hops, squashes and sways, waving both arms.
     mushroom(r) {
-      const cap = pick(r, [C.red, C.purple, C.white]);
-      const dot = cap === C.white ? C.red : C.white;
+      const cap = pick(r, [C.red, C.purple, C.blue]);
       return (
-        `<path d="M-18,0 Q-26,44 -20,62 L20,62 Q26,44 18,0Z" fill="${C.white}" stroke="${C.ink}" stroke-width="5" stroke-linejoin="round"/>` +
+        `<g class="dance" ${delay(r, 0.9)}>` +
+        `<g class="arm arm-l">${tube("M-18,28 Q-36,22 -44,4", C.white, 11, 5)}</g>` +
+        `<g class="arm arm-r">${tube("M18,28 Q36,22 44,4", C.white, 11, 5)}</g>` +
+        `<ellipse cx="-13" cy="64" rx="11" ry="6" fill="${C.ink}"/><ellipse cx="13" cy="64" rx="11" ry="6" fill="${C.ink}"/>` +
+        `<path d="M-20,0 Q-28,44 -20,62 L20,62 Q28,44 20,0Z" fill="${C.white}" stroke="${C.ink}" stroke-width="5" stroke-linejoin="round"/>` +
+        face(r, { dx: 8, y: 22, rx: 3.5, ry: 6, mx: 4, my: 3, reach: 220 }) +
+        `<path d="M-8,38 Q0,46 8,38" fill="none" stroke="${C.ink}" stroke-width="3.5" stroke-linecap="round"/>` +
         `<path d="M-64,4 Q-60,-58 0,-60 Q60,-58 64,4 Q0,-10 -64,4Z" fill="${cap}" stroke="${C.ink}" stroke-width="5" stroke-linejoin="round"/>` +
-        `<circle cx="-26" cy="-28" r="9" fill="${dot}"/><circle cx="10" cy="-40" r="7" fill="${dot}"/>` +
-        `<circle cx="30" cy="-16" r="8" fill="${dot}"/><circle cx="-2" cy="-14" r="5" fill="${dot}"/>`
+        `<circle cx="-26" cy="-28" r="9" fill="${C.white}"/><circle cx="10" cy="-40" r="7" fill="${C.white}"/>` +
+        `<circle cx="30" cy="-16" r="8" fill="${C.white}"/><circle cx="-2" cy="-14" r="5" fill="${C.white}"/>` +
+        `</g>`
+      );
+    },
+
+    // A skull with a mushroom growing out of one eye socket and a flower out of
+    // the other, both swaying from the socket.
+    skull(r) {
+      const bone = pick(r, [C.white, C.purple]);
+      const head =
+        '<path d="M-54,6 C-62,-66 62,-66 54,6 C54,18 44,24 40,28 L-40,28 C-44,24 -54,18 -54,6Z"/>' +
+        '<rect x="-32" y="18" width="64" height="32" rx="9"/>';
+      let petals = "";
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI) / 3;
+        petals += `<circle cx="${f(28 + Math.cos(a) * 10)}" cy="${f(-70 + Math.sin(a) * 10)}" r="8"/>`;
+      }
+      const mushroom =
+        `<g class="sprout" ${delay(r, 2.4)}>` +
+        tube("M-22,-4 Q-34,-34 -26,-58", C.white, 13, 7) +
+        `<path d="M-48,-54 Q-46,-84 -26,-86 Q-6,-84 -4,-54 Q-26,-62 -48,-54Z" fill="${C.red}" stroke="${C.ink}" stroke-width="4" stroke-linejoin="round"/>` +
+        `<circle cx="-34" cy="-70" r="4.5" fill="${C.white}"/><circle cx="-18" cy="-76" r="3.5" fill="${C.white}"/>` +
+        `</g>`;
+      const flower =
+        `<g class="sprout" ${delay(r, 2.4)}>` +
+        tube("M22,-4 Q36,-34 28,-64", C.green, 10, 5) +
+        `<ellipse cx="38" cy="-34" rx="9" ry="4.5" transform="rotate(-30 38 -34)" fill="${C.green}" stroke="${C.ink}" stroke-width="3"/>` +
+        inked(petals, pick(r, [C.pink, C.yellow, C.blue]), 6) +
+        `<circle cx="28" cy="-70" r="6.5" fill="${C.orange}" stroke="${C.ink}" stroke-width="3"/>` +
+        `</g>`;
+      return (
+        inked(head, bone, 10) +
+        `<ellipse cx="-22" cy="-4" rx="14" ry="16" fill="${C.ink}"/><ellipse cx="22" cy="-4" rx="14" ry="16" fill="${C.ink}"/>` +
+        `<path d="M0,14 L-7,25 L7,25Z" fill="${C.ink}"/>` +
+        `<path d="M-16,30 V48 M0,30 V48 M16,30 V48" stroke="${C.ink}" stroke-width="4" stroke-linecap="round"/>` +
+        mushroom +
+        flower
       );
     },
 
@@ -154,7 +229,7 @@
       const tongue = body === C.red ? C.pink : C.red;
       const line = 'fill="none" stroke-linecap="round" stroke-linejoin="round"';
       return (
-        `<g class="snake" data-phase="${f(r() * 6.28)}" data-speed="${f(0.35 + r() * 0.3)}">` +
+        `<g class="snake" data-phase="${f(r() * 6.28)}" data-speed="${f(0.6 + r() * 0.4)}">` +
         `<path class="s-path" ${line} stroke="${C.ink}" stroke-width="32"/>` +
         `<path class="s-path" ${line} stroke="${body}" stroke-width="22"/>` +
         `<path class="s-path" fill="none" stroke-linejoin="round" stroke="${stripe}" stroke-width="22" stroke-dasharray="9 15"/>` +
@@ -171,72 +246,144 @@
     },
   };
 
-  const MOTIF_WEIGHTS = [
-    ["eye", 3],
+  // The motifs that stay put, in the middle layer.
+  const ANCHORED = [
+    ["eye", 2],
     ["smiley", 3],
-    ["flower", 3],
-    ["snake", 3],
-    ["mushroom", 2],
-    ["sparkle", 3],
+    ["flower", 2],
+    ["mushroom", 3],
+    ["skull", 3],
   ];
-  const DOT_COLORS = [C.purple, C.blue, C.red, C.green, C.yellow, C.orange];
+  const DOT_COLORS = [C.purple, C.blue, C.red, C.green, C.yellow, C.orange, C.pink];
 
-  const bg = { root: null, trackers: [], snakes: [] };
+  const bg = { root: null, layers: [], drifters: [], trackers: [], snakes: [] };
 
   function jit(r, inner) {
     const style = `animation-delay:${f(-r() * 2)}s;animation-duration:${f(0.42 + r() * 0.3)}s`;
     return `<g class="jit" style="${style}">${inner}</g>`;
   }
 
+  function place(x, y, rot, sx, sy) {
+    return `translate(${f(x)} ${f(y)}) rotate(${f(rot)}) scale(${sx.toFixed(2)} ${sy.toFixed(2)})`;
+  }
+
+  // A drifter moves across its layer at (vx, vy) px/s and wraps round the edges;
+  // `wave` makes it wander up and down as it goes (the snakes).
+  function drifter(list, spec, inner) {
+    list.push({ wave: 0, phase: 0, ...spec });
+    const d = list[list.length - 1];
+    return `<g class="drifter" transform="${place(d.x, d.y, d.rot, d.sx, d.s)}">${inner}</g>`;
+  }
+
   function buildBackground() {
-    const w = innerWidth;
-    const h = innerHeight;
-    const cell = w < 640 ? 150 : 200;
-    const unit = cell / 200;
+    const sw = innerWidth;
+    const sh = innerHeight;
+    const w = sw + PAD * 2;
+    const h = sh + PAD * 2;
+    const unit = Math.min(sw, sh) < 640 ? 0.72 : 1;
     const r = rng(1991);
-    const cols = Math.ceil(w / cell) + 1;
-    const rows = Math.ceil(h / (cell * 0.92)) + 1;
-    let back = "";
-    let front = "";
+    const html = { far: "", mid: "", near: "" };
+    const specs = { far: [], mid: [], near: [] };
     clipId = 0;
 
+    // Far: a slow field of tiny stars and dots.
+    const farCount = Math.round((w * h) / 14000);
+    for (let i = 0; i < farCount; i++) {
+      const spec = {
+        x: r() * w,
+        y: r() * h,
+        vx: -10 * (0.6 + r() * 0.8),
+        vy: (r() - 0.5) * 6,
+        rot: r() * 90,
+        sx: 1,
+        s: 1,
+      };
+      let inner;
+      if (r() < 0.4) {
+        spec.s = spec.sx = unit * (0.12 + r() * 0.1);
+        inner = motifs.sparkle(r);
+      } else {
+        inner = `<circle r="${f(2 + r() * 3)}" fill="${pick(r, DOT_COLORS)}"/>`;
+      }
+      html.far += drifter(specs.far, spec, inner);
+    }
+
+    // Mid: the motifs that stay put, on a loose staggered grid...
+    const cell = (sw < 640 ? 160 : 220) * unit;
+    const rows = Math.ceil(h / (cell * 0.9)) + 1;
+    const cols = Math.ceil(w / cell) + 1;
     for (let row = 0; row < rows; row++) {
       for (let col = 0; col < cols; col++) {
         const x = (col + (row % 2) * 0.5) * cell + (r() - 0.5) * cell * 0.3;
-        const y = row * cell * 0.92 + (r() - 0.5) * cell * 0.3;
-        const kind = weighted(r, MOTIF_WEIGHTS);
-        const s = unit * (0.72 + r() * 0.3);
-        const flip = kind === "snake" && r() < 0.5 ? -1 : 1;
-        const rot = (r() - 0.5) * (kind === "eye" ? 20 : 60);
-        const place = `translate(${f(x)} ${f(y)}) rotate(${f(rot)}) scale(${(s * flip).toFixed(2)} ${s.toFixed(2)})`;
-        front += `<g transform="${place}">${jit(r, motifs[kind](r))}</g>`;
-
-        // Confetti between the motifs: dots and little sparkles.
-        for (let k = 0; k < 3; k++) {
-          const dx = f(x + (r() - 0.5) * cell);
-          const dy = f(y + (r() - 0.5) * cell);
-          const color = pick(r, DOT_COLORS);
-          if (r() < 0.3) {
-            const small = (unit * (0.22 + r() * 0.18)).toFixed(2);
-            back += `<g transform="translate(${dx} ${dy}) scale(${small})">${motifs.sparkle(r)}</g>`;
-          } else {
-            back += `<circle cx="${dx}" cy="${dy}" r="${f(unit * (4 + r() * 6))}" fill="${color}"/>`;
-          }
-        }
+        const y = row * cell * 0.9 + (r() - 0.5) * cell * 0.3;
+        const kind = weighted(r, ANCHORED);
+        const s = (cell / 220) * (0.6 + r() * 0.3);
+        const rot = (r() - 0.5) * (kind === "skull" || kind === "mushroom" ? 24 : 50);
+        html.mid += `<g transform="${place(x, y, rot, s, s)}">${jit(r, motifs[kind](r))}</g>`;
       }
+    }
+    // ...and stars drifting a little faster in front of them.
+    const midCount = Math.round((w * h) / 60000);
+    for (let i = 0; i < midCount; i++) {
+      const s = unit * (0.3 + r() * 0.22);
+      html.mid += drifter(
+        specs.mid,
+        { x: r() * w, y: r() * h, vx: -20 * (0.6 + r() * 0.8), vy: (r() - 0.5) * 10, rot: r() * 90, sx: s, s },
+        motifs.sparkle(r),
+      );
+    }
+
+    // Near: big stars, and snakes slithering across the screen.
+    const nearCount = Math.max(3, Math.round(sw / 320));
+    for (let i = 0; i < nearCount; i++) {
+      const s = unit * (0.55 + r() * 0.4);
+      html.near += drifter(
+        specs.near,
+        { x: r() * w, y: r() * h, vx: -36 * (0.7 + r() * 0.6), vy: (r() - 0.5) * 14, rot: r() * 90, sx: s, s },
+        jit(r, motifs.sparkle(r)),
+      );
+    }
+    const snakeCount = Math.max(2, Math.round(sw / 420));
+    for (let i = 0; i < snakeCount; i++) {
+      const dir = r() < 0.5 ? 1 : -1;
+      const s = unit * (0.8 + r() * 0.35);
+      html.near += drifter(
+        specs.near,
+        {
+          x: r() * w,
+          y: (0.08 + r() * 0.84) * h,
+          vx: dir * (45 + r() * 35) * s,
+          vy: 0,
+          rot: (r() - 0.5) * 16,
+          sx: dir * s,
+          s,
+          wave: 24 * s,
+          phase: r() * 6.28,
+        },
+        jit(r, motifs.snake(r)),
+      );
     }
 
     const root = document.createElement("div");
     root.id = "psych-bg";
     root.setAttribute("aria-hidden", "true");
-    root.innerHTML =
-      `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" focusable="false">` +
-      `<g>${back}</g><g>${front}</g></svg>`;
+    root.innerHTML = LAYERS.map(
+      (L) =>
+        `<div class="layer layer-${L.name}">` +
+        `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" focusable="false">${html[L.name]}</svg>` +
+        `</div>`,
+    ).join("");
 
     if (bg.root) bg.root.replaceWith(root);
     else document.body.prepend(root);
     bg.root = root;
 
+    bg.layers = LAYERS.map((L, i) => ({ el: root.children[i], depth: L.depth }));
+    bg.drifters = [];
+    LAYERS.forEach((L, i) => {
+      const els = root.children[i].querySelectorAll(".drifter");
+      specs[L.name].forEach((d, k) => bg.drifters.push({ ...d, el: els[k], w, h }));
+    });
     bg.trackers = Array.from(root.querySelectorAll(".tracker"), (el) => ({
       el,
       pupil: el.querySelector(".pupil"),
@@ -255,15 +402,28 @@
     lookAtPointer();
   }
 
+  function drift(d, dt, t) {
+    d.x += d.vx * dt;
+    d.y += d.vy * dt;
+    const m = 140 * Math.abs(d.s);
+    if (d.x < -m) d.x = d.w + m;
+    else if (d.x > d.w + m) d.x = -m;
+    if (d.y < -m) d.y = d.h + m;
+    else if (d.y > d.h + m) d.y = -m;
+    const y = d.wave ? d.y + Math.sin(t * 0.6 + d.phase) * d.wave : d.y;
+    d.el.setAttribute("transform", place(d.x, y, d.rot, d.sx, d.s));
+  }
+
   const SNAKE_LEN = 150;
   const SNAKE_POINTS = 18;
 
+  // The wave runs from head to tail, the way a snake pushes itself along.
   function drawSnake(s, t) {
     const pts = [];
     for (let i = 0; i <= SNAKE_POINTS; i++) {
       const u = i / SNAKE_POINTS;
       const amp = 22 * (1 - 0.45 * u); // the tail thrashes, the head steadies
-      const y = amp * Math.sin(u * Math.PI * 2.4 - t * s.speed * Math.PI * 2 + s.phase);
+      const y = amp * Math.sin(u * Math.PI * 2.4 + t * s.speed * Math.PI * 2 + s.phase);
       pts.push([f(-SNAKE_LEN / 2 + SNAKE_LEN * u), f(y)]);
     }
     const d = "M" + pts.map((p) => p.join(",")).join(" L");
@@ -283,7 +443,7 @@
       const m = tr.el.getScreenCTM();
       if (!m) continue;
       // The pointer in the eye's own (rotated, scaled, flipped) coordinates.
-      const p = new DOMPoint(mouse.x, mouse.y).matrixTransform(m.inverse());
+      const p = new DOMPoint(pointer.x, pointer.y).matrixTransform(m.inverse());
       const d = Math.hypot(p.x, p.y) || 1;
       const k = Math.min(1, d / tr.reach) / d;
       tr.pupil.setAttribute("transform", `translate(${f(p.x * k * tr.mx)} ${f(p.y * k * tr.my)})`);
@@ -349,7 +509,7 @@
   function placeCursor() {
     if (!cursor.el) return;
     const [hx, hy] = HOTSPOT[cursor.mode];
-    cursor.el.style.transform = `translate3d(${mouse.x - hx}px, ${mouse.y - hy}px, 0)`;
+    cursor.el.style.transform = `translate3d(${pointer.x - hx}px, ${pointer.y - hy}px, 0)`;
   }
 
   // Line boil: a fresh noise seed and a small tilt every frame of the twos.
@@ -367,31 +527,39 @@
     cursor.el.classList.toggle("is-hand", mode === "hand");
   }
 
+  // --- portals on touch screens -------------------------------------------
+
+  // With no hover, the first tap opens a portal and the next one uses what is
+  // inside; tapping anywhere else shuts it again.
+  function wirePortalTaps() {
+    const all = document.querySelectorAll(".portal");
+    document.addEventListener("click", (e) => {
+      const portal = e.target instanceof Element ? e.target.closest(".portal") : null;
+      if (portal && portal.classList.contains("is-open")) return;
+      for (const p of all) p.classList.remove("is-open");
+      if (portal) {
+        e.preventDefault();
+        portal.classList.add("is-open");
+      }
+    });
+  }
+
   // --- wiring -------------------------------------------------------------
 
   const t0 = performance.now();
   const clock = () => (performance.now() - t0) / 1000;
 
-  let framePending = false;
-  function onFrame() {
-    framePending = false;
-    placeCursor();
-    lookAtPointer();
-  }
-
+  let pointerMoved = false;
   addEventListener(
     "pointermove",
     (e) => {
-      mouse.x = e.clientX;
-      mouse.y = e.clientY;
+      pointer.x = e.clientX;
+      pointer.y = e.clientY;
+      pointerMoved = true;
       if (cursor.el) {
         const isMouse = e.pointerType === "mouse";
         cursor.el.classList.toggle("is-live", isMouse);
         if (isMouse) setCursorMode(e.target);
-      }
-      if (!framePending) {
-        framePending = true;
-        requestAnimationFrame(onFrame);
       }
     },
     { passive: true },
@@ -409,13 +577,42 @@
     resizeTimer = setTimeout(buildBackground, 200);
   });
 
-  // Each mouth mutters on its own schedule instead of all at once.
-  for (const mouth of document.querySelectorAll(".mouth")) {
-    mouth.style.setProperty("--d", `${(-Math.random() * 9).toFixed(2)}s`);
+  // Each portal fidgets on its own schedule instead of all at once.
+  for (const portal of document.querySelectorAll(".portal")) {
+    portal.style.setProperty("--d", `${(-Math.random() * 9).toFixed(2)}s`);
   }
 
   buildBackground();
   if (finePointer) buildCursor();
+  if (!canHover) wirePortalTaps();
+
+  // Smooth drift and parallax every display frame.
+  const sway = { x: 0, y: 0 };
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    if (!reduceMotion) {
+      const t = clock();
+      for (const d of bg.drifters) drift(d, dt, t);
+      // Lean towards the pointer, plus a slow idle sway so depth shows without one.
+      const tx = (pointer.x / innerWidth - 0.5) * 2 + Math.sin(t / 4) * 0.25;
+      const ty = (pointer.y / innerHeight - 0.5) * 2 + Math.cos(t / 5) * 0.2;
+      sway.x += (tx - sway.x) * 0.06;
+      sway.y += (ty - sway.y) * 0.06;
+      for (const L of bg.layers) {
+        const k = -PARALLAX * L.depth;
+        L.el.style.transform = `translate3d(${f(sway.x * k)}px, ${f(sway.y * k)}px, 0)`;
+      }
+    }
+    if (pointerMoved) {
+      pointerMoved = false;
+      placeCursor();
+      lookAtPointer();
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
 
   if (!reduceMotion) {
     setInterval(() => {

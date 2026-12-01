@@ -26,11 +26,14 @@ explaining what it costs and what it touches.
 serves as static assets. There is no build step. Open `site/index.html` in a browser to
 preview it.
 
-**The look:** a psychedelic 90s-cartoon theme. `site/psych.js` draws the animated
-wallpaper (eyes that blink and follow the pointer, undulating snakes, melting smileys,
-spinning flowers) and the jittery cartoon cursor; `site/style.css` does the rest. Every
-link is a *mouth* whose lips part on hover or focus: copy the markup from the comment at
-the top of `site/index.html`. `tests/test_site.py` fails on a link that is not a mouth.
+**The look:** one screen of psychedelic 90s cartoon, with no scrolling and no menus.
+`site/psych.js` draws the wallpaper in three parallax layers (drifting stars, snakes
+slithering across, eyes that follow the pointer, melting smileys, dancing mushrooms,
+skulls sprouting mushrooms and flowers) and the jittery cartoon cursor. Everything a
+visitor can use is a *portal* (a mouth, an eye, a flower bud or a doorway) that stays
+shut until hovered or focused and then opens on what is inside. The comment at the top
+of `site/index.html` explains them. `tests/test_site.py` fails on a link outside a
+portal, or a portal missing one of its parts.
 
 **Deploying:** the site is live at <https://personal-website.alexandrec89.workers.dev/>.
 The Cloudflare Worker `personal-website` is connected to this repo and runs
@@ -39,9 +42,10 @@ serves `site/` and answers unknown paths with `site/404.html`. Keep it free of c
 because `tests/test_site.py` reads it as plain JSON.
 
 **Adding an installer:** copy it to `site/downloads/` (each file must be under 25 MB,
-Cloudflare's per-file limit for static assets) and turn the "Coming soon" placeholder in
-`site/index.html` into a download link (the mouth markup is in the comment beside it). `tests/test_site.py` fails the PR gate on a
-broken link, a file over the limit, or any mention of GitHub on the site.
+Cloudflare's per-file limit for static assets) and turn its "coming soon" portal in
+`site/index.html` into a download link, as the comment at the top of that file says.
+`tests/test_site.py` fails the PR gate on a broken link, a file over the limit, or any
+mention of GitHub on the site.
 
 ## Layout
 

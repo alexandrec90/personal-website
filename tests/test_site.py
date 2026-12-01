@@ -7,6 +7,7 @@ stray reference to the code host that the site is meant not to show.
 
 import json
 import re
+from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -69,40 +70,73 @@ def oversized_files(root: Path, limit: int) -> list[Path]:
     return [p for p in root.rglob("*") if p.is_file() and p.stat().st_size > limit]
 
 
-MOUTH_PARTS = ("mouth-throat", "mouth-word", "lip-top", "lip-bottom")
+# Every interactive thing on the site is a portal: an object that is closed until
+# hovered or focused, then opens on the prize inside. Each kind needs these parts.
+PORTAL_PARTS = {
+    "mouth": ("mouth-throat", "prize", "lip-top", "lip-bottom"),
+    "eye": ("eye-white", "eye-iris", "prize", "lid-top", "lid-bottom"),
+    "flower": ("flower-disc", "prize", "petal"),
+    "door": ("door-inside", "prize", "door-leaf"),
+}
 
 
-class _LinkCollector(HTMLParser):
-    """Each `<a>`: its own classes and the classes of everything inside it."""
+@dataclass
+class Found:
+    """An `<a>` or a `.portal`: what names it, its own classes, and those inside it."""
 
+    label: str
+    classes: set[str]
+    inner: set[str] = field(default_factory=set)
+
+
+class _PortalCollector(HTMLParser):
     def __init__(self) -> None:
         super().__init__()
-        self.links: list[tuple[str, set[str], set[str]]] = []
-        self._open: tuple[str, set[str], set[str]] | None = None
+        self.found: list[Found] = []
+        self._open: Found | None = None
+        self._tag = ""
+        self._depth = 0
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         found = dict(attrs)
         classes = set((found.get("class") or "").split())
-        if tag == "a":
-            self._open = (found.get("href") or "", classes, set())
-        elif self._open is not None:
-            self._open[2].update(classes)
+        if self._open is not None:
+            self._open.inner.update(classes)
+            if tag == self._tag:
+                self._depth += 1
+        elif tag == "a" or "portal" in classes:
+            label = found.get("href") or found.get("class") or tag
+            self._open, self._tag, self._depth = Found(label, classes), tag, 1
 
     def handle_endtag(self, tag: str) -> None:
-        if tag == "a" and self._open is not None:
-            self.links.append(self._open)
-            self._open = None
+        if self._open is not None and tag == self._tag:
+            self._depth -= 1
+            if self._depth == 0:
+                self.found.append(self._open)
+                self._open = None
 
 
-def unmouthed_links(html: str) -> list[str]:
-    """Hrefs of links not built as a mouth: class `mouth` plus throat, word and lips."""
-    parser = _LinkCollector()
+def portals(html: str) -> list[Found]:
+    """Every link and every `.portal` element in the document, in order."""
+    parser = _PortalCollector()
     parser.feed(html)
-    return [
-        href
-        for href, classes, inner in parser.links
-        if "mouth" not in classes or not set(MOUTH_PARTS) <= inner
-    ]
+    return parser.found
+
+
+def portal_kind(found: Found) -> str | None:
+    """The one portal kind `found` is declared as, or None if it is none or several."""
+    kinds = [kind for kind in PORTAL_PARTS if kind in found.classes]
+    return kinds[0] if "portal" in found.classes and len(kinds) == 1 else None
+
+
+def unhidden_items(html: str) -> list[str]:
+    """Labels of links and portals that are not a complete portal of one kind."""
+    bad = []
+    for found in portals(html):
+        kind = portal_kind(found)
+        if kind is None or not set(PORTAL_PARTS[kind]) <= found.inner:
+            bad.append(found.label)
+    return bad
 
 
 def cursor_hiding_selectors(css: str) -> list[str]:
@@ -172,34 +206,53 @@ def test_oversized_files_uses_strict_limit(tmp_path: Path):
     assert oversized_files(tmp_path, 10) == [tmp_path / "over.bin"]
 
 
-MOUTH = (
-    '<a class="mouth" href="{href}"><span class="mouth-throat"></span>'
-    '<span class="mouth-word">x</span><span class="lip lip-top"></span>'
-    '<span class="lip lip-bottom"></span></a>'
-)
+def portal_html(kind: str, href: str | None = "a.html", drop: str = "") -> str:
+    """A complete portal of `kind` (a link, or a span when `href` is None), minus `drop`."""
+    parts = "".join(f'<span class="{p}"></span>' for p in PORTAL_PARTS[kind] if p != drop)
+    if href is None:
+        return f'<span class="portal {kind}" tabindex="0">{parts}</span>'
+    return f'<a class="portal {kind}" href="{href}">{parts}</a>'
 
 
-def test_unmouthed_links_accepts_a_complete_mouth():
-    assert unmouthed_links(MOUTH.format(href="a.html")) == []
+@pytest.mark.parametrize("kind", sorted(PORTAL_PARTS))
+def test_unhidden_items_accepts_a_complete_portal_of_each_kind(kind: str):
+    assert unhidden_items(portal_html(kind)) == []
+    assert unhidden_items(portal_html(kind, href=None)) == []
 
 
-def test_unmouthed_links_reports_a_plain_link():
-    html = MOUTH.format(href="a.html") + '<a href="b.html">b</a>'
-    assert unmouthed_links(html) == ["b.html"]
+def test_unhidden_items_reports_a_plain_link():
+    html = portal_html("mouth") + '<a href="b.html">b</a>'
+    assert unhidden_items(html) == ["b.html"]
 
 
-def test_unmouthed_links_reports_a_mouth_missing_a_lip():
-    html = MOUTH.format(href="a.html").replace('<span class="lip lip-bottom"></span>', "")
-    assert unmouthed_links(html) == ["a.html"]
+@pytest.mark.parametrize("kind", sorted(PORTAL_PARTS))
+def test_unhidden_items_reports_a_portal_missing_a_part(kind: str):
+    assert unhidden_items(portal_html(kind, drop="prize")) == ["a.html"]
 
 
-def test_unmouthed_links_ignores_parts_outside_the_link():
-    html = '<span class="lip-top lip-bottom mouth-throat mouth-word"></span><a class="mouth" href="c">c</a>'
-    assert unmouthed_links(html) == ["c"]
+def test_unhidden_items_reports_a_portal_of_no_kind_or_two():
+    html = '<span class="portal">x</span><a class="portal eye mouth" href="m">m</a>'
+    assert unhidden_items(html) == ["portal", "m"]
 
 
-def test_unmouthed_links_ignores_commented_out_links():
-    assert unmouthed_links('<!-- <a href="x.exe">x</a> -->') == []
+def test_unhidden_items_ignores_parts_outside_the_portal():
+    html = '<span class="mouth-throat prize lip-top lip-bottom"></span><a class="portal mouth" href="c">c</a>'
+    assert unhidden_items(html) == ["c"]
+
+
+def test_unhidden_items_ignores_commented_out_links():
+    assert unhidden_items('<!-- <a href="x.exe">x</a> -->') == []
+
+
+def test_portals_keeps_nested_spans_inside_their_portal():
+    html = (
+        '<span class="portal door"><span class="door-inside"><span class="prize">'
+        '<span>x</span></span></span><span class="door-leaf"></span></span>'
+        '<span class="door-leaf"></span>'
+    )
+    [found] = portals(html)
+    assert found.inner == {"door-inside", "prize", "door-leaf"}
+    assert portal_kind(found) == "door"
 
 
 def test_cursor_hiding_selectors_splits_selector_lists_and_skips_others():
@@ -216,9 +269,25 @@ def test_cursor_hiding_selectors_reads_inside_media_and_ignores_comments():
 
 
 @pytest.mark.parametrize("page", sorted(SITE.rglob("*.html")), ids=lambda p: p.name)
-def test_site_links_are_all_mouths(page: Path):
-    # The design puts every clickable thing behind lips that part on hover/focus.
-    assert unmouthed_links(page.read_text(encoding="utf-8")) == []
+def test_site_hides_every_link_in_a_portal(page: Path):
+    # The design puts every interactive thing inside an object that opens on
+    # hover/focus: a mouth, an eye, a flower or a doorway.
+    assert unhidden_items(page.read_text(encoding="utf-8")) == []
+
+
+def test_home_page_has_one_portal_of_each_kind():
+    found = portals((SITE / "index.html").read_text(encoding="utf-8"))
+    assert sorted(portal_kind(f) or "" for f in found) == sorted(PORTAL_PARTS)
+
+
+@pytest.mark.parametrize("page", sorted(SITE.rglob("*.html")), ids=lambda p: p.name)
+def test_site_has_no_menus(page: Path):
+    assert "<nav" not in page.read_text(encoding="utf-8").lower()
+
+
+def test_site_is_one_screen_that_never_scrolls():
+    css = (SITE / "style.css").read_text(encoding="utf-8")
+    assert re.search(r"html,\s*body\s*\{[^}]*overflow:\s*hidden", css)
 
 
 @pytest.mark.parametrize("page", sorted(SITE.rglob("*.html")), ids=lambda p: p.name)
