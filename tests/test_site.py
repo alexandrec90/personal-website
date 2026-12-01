@@ -241,7 +241,6 @@ def test_site_honours_reduced_motion():
         assert "prefers-reduced-motion" in (SITE / name).read_text(encoding="utf-8"), name
 
 
-
 def test_site_has_home_and_404_pages():
     assert (SITE / "index.html").is_file()
     assert (SITE / "404.html").is_file()
