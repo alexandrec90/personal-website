@@ -6,6 +6,7 @@ stray reference to the code host that the site is meant not to show.
 """
 
 import json
+import re
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -68,6 +69,52 @@ def oversized_files(root: Path, limit: int) -> list[Path]:
     return [p for p in root.rglob("*") if p.is_file() and p.stat().st_size > limit]
 
 
+MOUTH_PARTS = ("mouth-throat", "mouth-word", "lip-top", "lip-bottom")
+
+
+class _LinkCollector(HTMLParser):
+    """Each `<a>`: its own classes and the classes of everything inside it."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.links: list[tuple[str, set[str], set[str]]] = []
+        self._open: tuple[str, set[str], set[str]] | None = None
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        found = dict(attrs)
+        classes = set((found.get("class") or "").split())
+        if tag == "a":
+            self._open = (found.get("href") or "", classes, set())
+        elif self._open is not None:
+            self._open[2].update(classes)
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "a" and self._open is not None:
+            self.links.append(self._open)
+            self._open = None
+
+
+def unmouthed_links(html: str) -> list[str]:
+    """Hrefs of links not built as a mouth: class `mouth` plus throat, word and lips."""
+    parser = _LinkCollector()
+    parser.feed(html)
+    return [
+        href
+        for href, classes, inner in parser.links
+        if "mouth" not in classes or not set(MOUTH_PARTS) <= inner
+    ]
+
+
+def cursor_hiding_selectors(css: str) -> list[str]:
+    """Selectors of every rule that sets `cursor: none`."""
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.DOTALL)
+    selectors = []
+    for selector, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css):
+        if re.search(r"cursor\s*:\s*none", body):
+            selectors.extend(s.strip() for s in selector.split(","))
+    return selectors
+
+
 # --- helper behaviour -------------------------------------------------------
 
 
@@ -125,7 +172,74 @@ def test_oversized_files_uses_strict_limit(tmp_path: Path):
     assert oversized_files(tmp_path, 10) == [tmp_path / "over.bin"]
 
 
+MOUTH = (
+    '<a class="mouth" href="{href}"><span class="mouth-throat"></span>'
+    '<span class="mouth-word">x</span><span class="lip lip-top"></span>'
+    '<span class="lip lip-bottom"></span></a>'
+)
+
+
+def test_unmouthed_links_accepts_a_complete_mouth():
+    assert unmouthed_links(MOUTH.format(href="a.html")) == []
+
+
+def test_unmouthed_links_reports_a_plain_link():
+    html = MOUTH.format(href="a.html") + '<a href="b.html">b</a>'
+    assert unmouthed_links(html) == ["b.html"]
+
+
+def test_unmouthed_links_reports_a_mouth_missing_a_lip():
+    html = MOUTH.format(href="a.html").replace('<span class="lip lip-bottom"></span>', "")
+    assert unmouthed_links(html) == ["a.html"]
+
+
+def test_unmouthed_links_ignores_parts_outside_the_link():
+    html = '<span class="lip-top lip-bottom mouth-throat mouth-word"></span><a class="mouth" href="c">c</a>'
+    assert unmouthed_links(html) == ["c"]
+
+
+def test_unmouthed_links_ignores_commented_out_links():
+    assert unmouthed_links('<!-- <a href="x.exe">x</a> -->') == []
+
+
+def test_cursor_hiding_selectors_splits_selector_lists_and_skips_others():
+    css = "a, b { cursor: none; }\nc { cursor: pointer; }\nd{cursor:none}"
+    assert cursor_hiding_selectors(css) == ["a", "b", "d"]
+
+
+def test_cursor_hiding_selectors_reads_inside_media_and_ignores_comments():
+    css = "/* x { cursor: none } */ @media (hover: hover) { e { color: red; cursor: none } }"
+    assert cursor_hiding_selectors(css) == ["e"]
+
+
 # --- the real site ----------------------------------------------------------
+
+
+@pytest.mark.parametrize("page", sorted(SITE.rglob("*.html")), ids=lambda p: p.name)
+def test_site_links_are_all_mouths(page: Path):
+    # The design puts every clickable thing behind lips that part on hover/focus.
+    assert unmouthed_links(page.read_text(encoding="utf-8")) == []
+
+
+@pytest.mark.parametrize("page", sorted(SITE.rglob("*.html")), ids=lambda p: p.name)
+def test_site_page_loads_the_toon_layer(page: Path):
+    html = page.read_text(encoding="utf-8")
+    assert re.search(r'<script src="/?psych\.js" defer></script>', html)
+
+
+def test_native_cursor_is_hidden_only_after_script_draws_its_own():
+    # psych.js adds `toon-cursor` to <html> once its cursor exists. A rule that hid
+    # the native cursor without it would leave a visitor with no cursor at all
+    # whenever the script failed, was blocked, or the device has no fine pointer.
+    selectors = cursor_hiding_selectors((SITE / "style.css").read_text(encoding="utf-8"))
+    assert selectors
+    assert all(s.startswith("html.toon-cursor") for s in selectors)
+
+
+def test_site_honours_reduced_motion():
+    for name in ("style.css", "psych.js"):
+        assert "prefers-reduced-motion" in (SITE / name).read_text(encoding="utf-8"), name
+
 
 
 def test_site_has_home_and_404_pages():
