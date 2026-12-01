@@ -5,6 +5,7 @@ a link to a file that is not there, a file over Pages' per-file limit, and a
 stray reference to the code host that the site is meant not to show.
 """
 
+import json
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -139,6 +140,15 @@ def test_site_page_has_no_broken_local_links(page: Path):
 
 def test_site_files_fit_cloudflare_pages_limit():
     assert oversized_files(SITE, PAGES_MAX_FILE_BYTES) == []
+
+
+def test_wrangler_config_serves_site_with_custom_404():
+    # Kept free of comments so it parses as plain JSON. Without this file the
+    # Cloudflare build generates one that serves a blank 404 instead of 404.html.
+    config = json.loads((SITE.parent / "wrangler.jsonc").read_text(encoding="utf-8"))
+    assert config["name"] == "personal-website"
+    assert config["assets"]["directory"] == "site"
+    assert config["assets"]["not_found_handling"] == "404-page"
 
 
 def test_site_does_not_mention_github():

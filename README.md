@@ -22,22 +22,17 @@ explaining what it costs and what it touches.
 
 ## The website
 
-`site/` is the whole website: plain HTML and CSS that Cloudflare Pages serves as-is.
-There is no build step. Open `site/index.html` in a browser to preview it.
+`site/` is the whole website: plain HTML and CSS that a Cloudflare Worker serves as
+static assets. There is no build step. Open `site/index.html` in a browser to preview it.
 
-**Deploying (one-time setup, free):**
-
-1. Merge to `main` (the repo is already on GitHub).
-2. In the Cloudflare dashboard, go to Workers & Pages, then Create, then Pages, then
-   Connect to Git, and pick this repo. Name the project what you want in the address:
-   the name becomes `<name>.pages.dev`.
-3. Set the production branch to `main`, framework preset to **None**, leave the build
-   command empty, and set the build output directory to `site`.
-4. Deploy. The site is live at `<project-name>.pages.dev`, and every push to `main`
-   redeploys it.
+**Deploying:** the site is live at <https://personal-website.alexandrec89.workers.dev/>.
+The Cloudflare Worker `personal-website` is connected to this repo and runs
+`npx wrangler deploy` on every push to `main`. `wrangler.jsonc` holds the settings: it
+serves `site/` and answers unknown paths with `site/404.html`. Keep it free of comments,
+because `tests/test_site.py` reads it as plain JSON.
 
 **Adding an installer:** copy it to `site/downloads/` (each file must be under 25 MB,
-Cloudflare Pages' per-file limit) and turn the "Coming soon" placeholder in
+Cloudflare's per-file limit for static assets) and turn the "Coming soon" placeholder in
 `site/index.html` into a download link. `tests/test_site.py` fails the PR gate on a
 broken link, a file over the limit, or any mention of GitHub on the site.
 
