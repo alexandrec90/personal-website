@@ -22,15 +22,8 @@ explaining what it costs and what it touches.
 
 ## The website
 
-`site/` is the whole website: plain HTML, CSS and one script that a Cloudflare Worker
-serves as static assets. There is no build step. Open `site/index.html` in a browser to
-preview it.
-
-**The look:** a psychedelic 90s-cartoon theme. `site/psych.js` draws the animated
-wallpaper (eyes that blink and follow the pointer, undulating snakes, melting smileys,
-spinning flowers) and the jittery cartoon cursor; `site/style.css` does the rest. Every
-link is a *mouth* whose lips part on hover or focus: copy the markup from the comment at
-the top of `site/index.html`. `tests/test_site.py` fails on a link that is not a mouth.
+`site/` is the whole website: plain HTML and CSS that a Cloudflare Worker serves as
+static assets. There is no build step. Open `site/index.html` in a browser to preview it.
 
 **Deploying:** the site is live at <https://personal-website.alexandrec89.workers.dev/>.
 The Cloudflare Worker `personal-website` is connected to this repo and runs
@@ -40,7 +33,7 @@ because `tests/test_site.py` reads it as plain JSON.
 
 **Adding an installer:** copy it to `site/downloads/` (each file must be under 25 MB,
 Cloudflare's per-file limit for static assets) and turn the "Coming soon" placeholder in
-`site/index.html` into a download link (the mouth markup is in the comment beside it). `tests/test_site.py` fails the PR gate on a
+`site/index.html` into a download link. `tests/test_site.py` fails the PR gate on a
 broken link, a file over the limit, or any mention of GitHub on the site.
 
 ## Layout
