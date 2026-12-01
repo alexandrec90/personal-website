@@ -1,7 +1,7 @@
 /*
- * Psychedelic toon theme: thick ink outlines, sticker panels, chrome lettering,
- * and links that live inside mouths. psych.js draws the moving wallpaper and the
- * cursor; without it this is still a dark, readable, fully working page.
+ * Psychedelic toon theme: one screen, no scrolling, no menus. psych.js draws the
+ * drifting, parallaxed wallpaper and the cursor; this file draws the *portals*,
+ * the objects that hide everything a visitor can use (see index.html).
  *
  * Motion is stepped (steps()) on purpose: 90s TV cartoons were shot on twos,
  * and the jitter is the look.
@@ -20,18 +20,25 @@
   --throat: #4a0718;
   --display: "Luckiest Guy", "Cooper Black", "Arial Rounded MT Bold", "Trebuchet MS", system-ui, sans-serif;
   --body: "Trebuchet MS", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* The one size unit: everything scales with the screen, so it always fits. */
+  --u: min(1.3vw, 1.15vh);
 }
 
 * { box-sizing: border-box; }
 
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+
 html { background: var(--ink); }
 
 body {
-  margin: 0;
-  min-height: 100vh;
   color: var(--paper);
   font-family: var(--body);
-  line-height: 1.6;
+  line-height: 1.4;
   /* What shows before (or without) psych.js: confetti on black. */
   background:
     radial-gradient(circle at 20% 30%, var(--purple) 0 4px, transparent 5px) 0 0 / 90px 90px,
@@ -39,8 +46,6 @@ body {
     radial-gradient(circle at 40% 80%, var(--yellow) 0 3px, transparent 4px) 0 0 / 70px 70px,
     var(--ink);
 }
-
-a { color: inherit; }
 
 /* --- the wallpaper (drawn by psych.js) ---------------------------------- */
 
@@ -51,14 +56,26 @@ a { color: inherit; }
   overflow: hidden;
   pointer-events: none;
 }
+#psych-bg .layer {
+  position: absolute;
+  inset: -48px;
+  will-change: transform;
+}
 #psych-bg svg { display: block; }
+#psych-bg .layer-far { opacity: 0.55; }
+#psych-bg .layer-mid { opacity: 0.92; }
 
 #psych-bg .jit,
 #psych-bg .spin,
 #psych-bg .twinkle,
 #psych-bg .blinker,
 #psych-bg .lid,
-#psych-bg .tongue {
+#psych-bg .tongue,
+#psych-bg .drip,
+#psych-bg .drop,
+#psych-bg .dance,
+#psych-bg .arm,
+#psych-bg .sprout {
   transform-box: fill-box;
   transform-origin: center;
 }
@@ -101,6 +118,54 @@ a { color: inherit; }
   80% { transform: scaleX(0.35); }
 }
 
+/* Melting smileys: the drips sag longer, a drop lets go, the drip snaps back. */
+#psych-bg .drip {
+  transform-origin: 50% 0;
+  animation: drip 4.8s steps(16) infinite;
+}
+@keyframes drip {
+  0% { transform: scaleY(1); }
+  80% { transform: scaleY(1.9); }
+  86% { transform: scaleY(1.15); }
+  100% { transform: scaleY(1); }
+}
+#psych-bg .drop { animation: drop 4.8s steps(16) infinite; }
+@keyframes drop {
+  0%, 79% { transform: translateY(0); opacity: 0; }
+  80% { transform: translateY(0); opacity: 1; }
+  100% { transform: translateY(80px); opacity: 0; }
+}
+
+/* Dancing mushrooms: hop, squash, sway, with waving arms. */
+#psych-bg .dance {
+  transform-origin: 50% 100%;
+  animation: dance 0.9s steps(1) infinite;
+}
+@keyframes dance {
+  0% { transform: rotate(-10deg); }
+  25% { transform: scale(1.1, 0.86); }
+  50% { transform: rotate(10deg) translateY(-8px); }
+  75% { transform: scale(1.1, 0.86); }
+}
+#psych-bg .arm { animation: wave 0.45s steps(1) infinite; }
+#psych-bg .arm-l { transform-origin: 100% 100%; }
+#psych-bg .arm-r { transform-origin: 0 100%; animation-delay: -0.22s; }
+@keyframes wave {
+  0% { transform: rotate(-28deg); }
+  50% { transform: rotate(22deg); }
+}
+
+/* What grows out of a skull's eye sockets sways from the socket. */
+#psych-bg .sprout {
+  transform-origin: 50% 100%;
+  animation: sprout 2.4s steps(1) infinite;
+}
+@keyframes sprout {
+  0% { transform: rotate(-7deg); }
+  33% { transform: rotate(2deg) scaleY(1.06); }
+  66% { transform: rotate(7deg); }
+}
+
 /* --- the cursor (drawn by psych.js) -------------------------------------- */
 
 /* Only once psych.js has drawn its own cursor: never hide the native one blind. */
@@ -129,49 +194,54 @@ html.toon-cursor * { cursor: none !important; }
 #toon-cursor.is-hand svg { transform-origin: 16px 1px; }
 #toon-cursor.is-down svg { transform: scale(0.82) rotate(-10deg); }
 
-/* --- layout -------------------------------------------------------------- */
+/* --- the scene ----------------------------------------------------------- */
 
-.site-header,
-main,
-.site-footer {
+.scene {
   position: relative;
   z-index: 1;
-  max-width: 920px;
-  margin: 0 auto;
-  padding: 0 24px;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
 }
 
-.site-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 20px;
-  padding-top: 28px;
-  padding-bottom: 12px;
+.title {
+  position: absolute;
+  top: calc(var(--u) * 2.5);
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: 92vw;
+  text-align: center;
+  pointer-events: none;
 }
-.site-header nav { display: flex; flex-wrap: wrap; gap: 18px; }
+.title h1 {
+  margin: 0;
+  font-size: calc(var(--u) * 6.5);
+  line-height: 1;
+}
+.tagline {
+  margin: calc(var(--u) * 0.8) 0 0;
+  font-family: var(--display);
+  font-size: max(13px, calc(var(--u) * 1.6));
+  letter-spacing: 0.06em;
+  color: var(--yellow);
+  text-shadow:
+    2px 2px 0 var(--ink), -1px -1px 0 var(--ink),
+    1px -1px 0 var(--ink), -1px 1px 0 var(--ink);
+}
 
-/* Sticker panels: paper, ink border, an offset shadow that boils. */
-.panel {
-  --shadow: var(--purple);
-  background: var(--paper);
-  color: var(--ink);
-  border: 4px solid var(--ink);
-  border-radius: 30px;
-  padding: 28px;
-  margin: 40px 0;
-  box-shadow: 9px 9px 0 var(--shadow);
-  animation: shadow-boil 0.45s steps(1) infinite;
+.credit {
+  position: absolute;
+  right: calc(var(--u) * 1.5);
+  bottom: calc(var(--u) * 1.2);
+  padding: 2px 12px;
+  font-size: max(11px, var(--u));
+  color: var(--paper);
+  background: var(--ink);
+  border: 2px solid var(--paper);
+  border-radius: 999px;
 }
-@keyframes shadow-boil {
-  0% { box-shadow: 9px 9px 0 var(--shadow); }
-  33% { box-shadow: 10px 8px 0 var(--shadow); }
-  66% { box-shadow: 8px 10px 0 var(--shadow); }
-}
-.panel-blue { --shadow: var(--blue); }
-.panel-orange { --shadow: var(--orange); }
-.panel-green { --shadow: var(--green); }
 
 /* --- chrome lettering ---------------------------------------------------- */
 
@@ -192,7 +262,7 @@ main,
     background-clip: text;
     color: transparent;
     -webkit-text-stroke: 2px var(--ink);
-    filter: drop-shadow(4px 4px 0 var(--ink));
+    filter: drop-shadow(4px 4px 0 var(--ink)) drop-shadow(3px 3px 0 var(--purple));
     animation: sheen 2.4s steps(12) infinite;
   }
 }
@@ -201,41 +271,97 @@ main,
   to { background-position: 0% 0, 0 0; }
 }
 
-/* --- mouths: every link lives behind a pair of lips ---------------------- */
+/* --- portals: shut until hovered or focused ------------------------------ */
 
-.mouth {
-  --lip-open: 64%;
-  position: relative;
-  display: inline-grid;
-  place-items: center;
-  min-width: 7.5em;
-  padding: 0.8em 1.6em;
-  margin: 0.4em 0;
-  font-family: var(--display);
-  font-size: 1.1rem;
-  line-height: 1;
-  letter-spacing: 0.04em;
+/* Where each portal sits. Centred on (--x, --y) with `translate`, which leaves
+   `transform` free for the wobble. */
+.slot-1 { --x: 25%; --y: 40%; }
+.slot-2 { --x: 75%; --y: 40%; }
+.slot-3 { --x: 24%; --y: 74%; }
+.slot-4 { --x: 76%; --y: 68%; }
+.slot-center { --x: 50%; --y: 58%; }
+
+@media (orientation: portrait) {
+  :root { --u: min(1.7vw, 1.15vh); }
+  .slot-1 { --x: 30%; --y: 28%; }
+  .slot-2 { --x: 68%; --y: 45%; }
+  .slot-3 { --x: 28%; --y: 64%; }
+  .slot-4 { --x: 74%; --y: 80%; }
+}
+
+.portal {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  translate: -50% -50%;
+  z-index: 2;
+  display: block;
   color: var(--yellow);
   text-decoration: none;
   isolation: isolate;
   outline: none;
 }
-.mouth:hover,
-.mouth:focus-visible {
+.portal:is(:hover, :focus-visible) {
   z-index: 5;
-  animation: chomp 0.5s steps(1) infinite;
+  animation: wobble 0.5s steps(1) infinite;
 }
-@keyframes chomp {
-  0% { transform: rotate(-1.5deg) scale(1.06); }
-  50% { transform: rotate(1.5deg) scale(1.09); }
+.portal:focus-visible {
+  outline: calc(var(--u) * 0.35) dashed var(--yellow);
+  outline-offset: calc(var(--u) * 0.8);
+}
+@keyframes wobble {
+  0% { transform: rotate(-1.5deg) scale(1.05); }
+  50% { transform: rotate(1.5deg) scale(1.08); }
 }
 
+/* What a portal opens on. */
+.prize {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  gap: calc(var(--u) * 0.4);
+  text-align: center;
+  line-height: 1;
+}
+.prize-name {
+  font-family: var(--display);
+  font-size: calc(var(--u) * 2.6);
+  letter-spacing: 0.04em;
+  color: var(--yellow);
+  white-space: nowrap;
+  text-shadow:
+    2px 2px 0 var(--ink), -1px -1px 0 var(--ink),
+    1px -1px 0 var(--ink), -1px 1px 0 var(--ink);
+}
+.prize-note {
+  padding: 0.15em 0.6em;
+  font-size: max(10px, calc(var(--u) * 1.05));
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--paper);
+  background: var(--ink);
+  border-radius: 999px;
+}
+a.portal .prize-note { color: var(--ink); background: var(--yellow); border: 2px solid var(--ink); }
+
+/* --- the mouth: lips part --------------------------------------------------- */
+
+.mouth {
+  --lip-open: 64%;
+  width: calc(var(--u) * 30);
+  height: calc(var(--u) * 14);
+  display: grid;
+  place-items: center;
+}
 .mouth-throat {
   position: absolute;
   inset: 0;
   z-index: -1;
   overflow: hidden;
-  border: 4px solid var(--ink);
+  border: calc(var(--u) * 0.4) solid var(--ink);
   border-radius: 50%;
   background: radial-gradient(ellipse at 50% 40%, #8c1230, var(--throat) 70%);
 }
@@ -245,10 +371,10 @@ main,
   left: 14%;
   right: 14%;
   top: 0;
-  height: 24%;
+  height: 22%;
   border-bottom: 3px solid var(--ink);
   border-radius: 0 0 6px 6px;
-  background: repeating-linear-gradient(90deg, var(--paper) 0 13px, var(--ink) 13px 15px);
+  background: repeating-linear-gradient(90deg, var(--paper) 0 calc(var(--u) * 1.4), var(--ink) calc(var(--u) * 1.4) calc(var(--u) * 1.6));
 }
 .mouth-throat::after { /* tongue */
   content: "";
@@ -256,20 +382,10 @@ main,
   left: 28%;
   right: 28%;
   bottom: -22%;
-  height: 55%;
+  height: 50%;
   border: 3px solid var(--ink);
   border-radius: 50% 50% 0 0;
   background: var(--pink);
-}
-.mouth:focus-visible .mouth-throat { box-shadow: 0 0 0 4px var(--yellow); }
-
-.mouth-word {
-  position: relative;
-  z-index: 1;
-  white-space: nowrap;
-  text-shadow:
-    2px 2px 0 var(--ink), -1px -1px 0 var(--ink),
-    1px -1px 0 var(--ink), -1px 1px 0 var(--ink);
 }
 
 .lip {
@@ -293,8 +409,6 @@ main,
   animation-name: mutter-bottom;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 60' preserveAspectRatio='none'%3E%3Cpath d='M3 2C3 34 50 58 100 58C150 58 197 34 197 2Z' fill='%23ff4f8b' stroke='%230a0a0a' stroke-width='4' stroke-linejoin='round' vector-effect='non-scaling-stroke'/%3E%3Cpath d='M118 40Q140 38 156 28' fill='none' stroke='%23ffd1e3' stroke-width='4' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
 }
-
-/* Closed mouths mumble now and then, showing a sliver of what is inside. */
 @keyframes mutter-top {
   0%, 88%, 97%, 100% { transform: none; }
   90%, 95% { transform: translateY(-16%); }
@@ -306,140 +420,248 @@ main,
   93% { transform: translateY(6%); }
 }
 
-.mouth:hover .lip,
-.mouth:focus-visible .lip { animation: none; }
-.mouth:hover .lip-top,
-.mouth:focus-visible .lip-top { transform: translateY(calc(-1 * var(--lip-open))) rotate(-4deg); }
-.mouth:hover .lip-bottom,
-.mouth:focus-visible .lip-bottom { transform: translateY(var(--lip-open)) rotate(3deg); }
+.mouth:is(:hover, :focus-visible, .is-open) .lip { animation: none; }
+.mouth:is(:hover, :focus-visible, .is-open) .lip-top { transform: translateY(calc(-1 * var(--lip-open))) rotate(-4deg); }
+.mouth:is(:hover, :focus-visible, .is-open) .lip-bottom { transform: translateY(var(--lip-open)) rotate(3deg); }
 
-/* No hover on touch screens: keep the mouths open so the links can be read. */
-@media (hover: none) {
-  .lip { animation: none; }
-  .lip-top { transform: translateY(calc(-1 * var(--lip-open))); }
-  .lip-bottom { transform: translateY(var(--lip-open)); }
-  .mouth { margin: 1em 0; }
-}
+/* --- the eye: lids roll back ------------------------------------------------ */
 
-.mouth-big { font-size: 1.35rem; }
-
-/* --- hero ---------------------------------------------------------------- */
-
-.hero { text-align: center; padding: 18px; }
-.hero-screen {
-  border: 4px solid var(--ink);
-  border-radius: 22px;
-  padding: 44px 20px 40px;
-  color: var(--paper);
-  background:
-    radial-gradient(circle at 12% 28%, rgba(255, 194, 26, 0.55) 0 9px, transparent 26px),
-    radial-gradient(circle at 82% 22%, rgba(10, 108, 255, 0.6) 0 12px, transparent 34px),
-    radial-gradient(circle at 68% 78%, rgba(198, 94, 232, 0.6) 0 10px, transparent 30px),
-    radial-gradient(circle at 26% 74%, rgba(138, 209, 122, 0.5) 0 8px, transparent 24px),
-    radial-gradient(circle at 50% 12%, rgba(242, 59, 59, 0.5) 0 6px, transparent 20px),
-    #1b0b1f;
+.eye {
+  width: calc(var(--u) * 32);
+  height: calc(var(--u) * 16);
 }
-.hero h1 {
-  margin: 0 0 14px;
-  font-size: clamp(2.4rem, 7vw, 4.6rem);
-  line-height: 1.05;
-}
-.hero p { margin: 0 0 8px; font-size: 1.15rem; }
-
-/* --- sections and cards -------------------------------------------------- */
-
-.section h2 {
-  margin: 0 0 18px;
-  font-size: clamp(1.8rem, 4vw, 2.4rem);
-  line-height: 1.1;
-}
-
-.card {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 24px;
-  padding: 20px 22px;
-  background: #fff;
-  border: 3px solid var(--ink);
-  border-radius: 20px;
-  box-shadow: 5px 5px 0 var(--yellow);
-}
-.card h3 {
-  margin: 0 0 4px;
-  font-family: var(--display);
-  font-weight: normal;
-  font-size: 1.6rem;
-  letter-spacing: 0.03em;
-}
-.card p { margin: 0; color: #3b3340; }
-.card .meta {
-  display: inline-block;
-  margin-top: 10px;
-  padding: 1px 10px;
-  font-size: 0.8rem;
-  font-weight: 700;
-  color: #fff;
-  background: var(--blue);
-  border: 2px solid var(--ink);
-  border-radius: 999px;
-}
-
-/* Not a link yet, so not a mouth: a sleeping badge instead. */
-.sleepy {
-  position: relative;
-  flex-shrink: 0;
-  padding: 0.7em 1.2em;
-  font-family: var(--display);
-  letter-spacing: 0.04em;
-  color: #5b5260;
-  background: #eee5da;
-  border: 3px dashed var(--ink);
-  border-radius: 999px;
-}
-.sleepy-z {
+.eye-white {
   position: absolute;
-  top: -1.2em;
-  right: -0.2em;
-  font-size: 0.95rem;
-  color: var(--purple);
-  -webkit-text-stroke: 1px var(--ink);
-  animation: snooze 1.8s steps(3) infinite;
+  inset: 0;
+  background: center / 100% 100% no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 100' preserveAspectRatio='none'%3E%3Cpath d='M2 50Q100 -48 198 50Q100 148 2 50Z' fill='%23f6efe6' stroke='%230a0a0a' stroke-width='5' stroke-linejoin='round' vector-effect='non-scaling-stroke'/%3E%3Cpath d='M16 52Q30 46 42 50M184 48Q170 54 158 50M24 46Q34 40 40 42' fill='none' stroke='%23f23b3b' stroke-width='2' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
 }
-@keyframes snooze {
-  from { transform: translate(0, 4px); opacity: 0.4; }
-  to { transform: translate(6px, -6px); opacity: 1; }
+.eye-iris {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  display: grid;
+  place-items: center;
+  width: calc(var(--u) * 14.5);
+  height: calc(var(--u) * 14.5);
+  border-radius: 50%;
+  background: radial-gradient(circle closest-side, #1b0b1f 0 68%, var(--ink) 68% 72%, var(--yellow) 72% 86%, var(--orange) 86% 93%, var(--ink) 93%);
 }
+.eye .prize-name { font-size: calc(var(--u) * 2.1); }
+.eye-lid {
+  position: absolute;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+  background: center / 100% 100% no-repeat;
+  transition: transform 0.24s steps(3, end);
+  animation: 8s steps(1) var(--d, 0s) infinite;
+}
+.lid-top {
+  top: 0;
+  z-index: 3;
+  height: 70%;
+  transform-origin: 50% 0;
+  animation-name: twitch-top;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 70' preserveAspectRatio='none'%3E%3Cpath d='M2 50Q100 -48 198 50Q100 70 2 50Z' fill='%23c65ee8' stroke='%230a0a0a' stroke-width='4' stroke-linejoin='round' vector-effect='non-scaling-stroke'/%3E%3Cpath d='M40 26Q90 6 140 14' fill='none' stroke='%23e6a8f7' stroke-width='5' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3Cpath d='M30 55L24 67M65 59L62 69M100 60V70M135 59L138 69M170 55L176 67' stroke='%230a0a0a' stroke-width='4' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+}
+.lid-bottom {
+  bottom: 0;
+  z-index: 2;
+  height: 50%;
+  transform-origin: 50% 100%;
+  animation-name: twitch-bottom;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 50' preserveAspectRatio='none'%3E%3Cpath d='M2 0Q100 98 198 0Z' fill='%23c65ee8' stroke='%230a0a0a' stroke-width='4' stroke-linejoin='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+}
+@keyframes twitch-top {
+  0%, 90%, 98%, 100% { transform: none; }
+  92%, 96% { transform: scaleY(0.82); }
+}
+@keyframes twitch-bottom {
+  0%, 90%, 98%, 100% { transform: none; }
+  92%, 96% { transform: scaleY(0.8); }
+}
+.eye:is(:hover, :focus-visible, .is-open) .eye-lid { animation: none; }
+.eye:is(:hover, :focus-visible, .is-open) .lid-top { transform: scaleY(0.17); }
+.eye:is(:hover, :focus-visible, .is-open) .lid-bottom { transform: scaleY(0.12); }
 
-.muted { color: #5b5260; margin: 0; }
+/* --- the flower: a bud that blooms ------------------------------------------ */
 
-/* --- footer -------------------------------------------------------------- */
-
-.site-footer { padding-top: 8px; padding-bottom: 48px; text-align: center; }
-.site-footer p {
-  display: inline-block;
-  margin: 0;
-  padding: 4px 16px;
-  font-size: 0.85rem;
-  color: var(--paper);
-  background: var(--ink);
-  border: 3px solid var(--paper);
+.flower {
+  --r: calc(var(--u) * 7.5);   /* disc radius: where each petal is hinged */
+  --len: calc(var(--u) * 9.5); /* petal length: longer than --r, so a shut bud covers the disc */
+  width: calc(var(--u) * 34);
+  height: calc(var(--u) * 34);
+  animation: sway 3.2s steps(1) var(--d, 0s) infinite;
+}
+@keyframes sway {
+  0% { transform: rotate(-4deg); }
+  50% { transform: rotate(4deg); }
+}
+.flower-stem {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: -1;
+  width: calc(var(--u) * 1.8);
+  height: calc(var(--u) * 26);
+  translate: -50% 0;
+  background: var(--green);
+  border: calc(var(--u) * 0.35) solid var(--ink);
   border-radius: 999px;
 }
+.flower-stem::after { /* leaf */
+  content: "";
+  position: absolute;
+  left: 100%;
+  top: 55%;
+  width: calc(var(--u) * 6);
+  height: calc(var(--u) * 3);
+  background: var(--green);
+  border: calc(var(--u) * 0.35) solid var(--ink);
+  border-radius: 0 100% 0 100%;
+  rotate: -20deg;
+}
+.flower-disc {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: calc(var(--r) * 2);
+  height: calc(var(--r) * 2);
+  translate: -50% -50%;
+  border: calc(var(--u) * 0.4) solid var(--ink);
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--yellow), var(--orange) 70%);
+}
+.flower .prize-name { font-size: calc(var(--u) * 2); }
 
-@media (max-width: 560px) {
-  .card { flex-direction: column; align-items: flex-start; }
-  .mouth { font-size: 0.95rem; min-width: 6em; }
-  .panel { padding: 20px; }
+/* Each petal's base sits on the disc's edge. Shut, it is folded over the disc
+   (rotateX 180deg about its base); open, it lies flat, pointing out. */
+.petal {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 2;
+  width: calc(var(--u) * 7.6);
+  height: var(--len);
+  margin-left: calc(var(--u) * -3.8);
+  margin-top: calc(var(--len) * -1);
+  transform-origin: 50% 100%;
+  transform: rotate(var(--a)) translateY(calc(var(--r) * -1)) perspective(600px) rotateX(180deg);
+  pointer-events: none;
+  background: var(--pink);
+  border: calc(var(--u) * 0.4) solid var(--ink);
+  border-radius: 50% 50% 45% 45% / 65% 65% 35% 35%;
+  box-shadow: inset calc(var(--u) * 0.8) calc(var(--u) * 0.8) 0 rgba(255, 255, 255, 0.35);
+  transition: transform 0.36s steps(4, end);
+  transition-delay: calc(var(--i) * 25ms);
+}
+.petal:nth-child(even) { background: var(--purple); }
+.flower:is(:hover, :focus-visible, .is-open) .petal {
+  transform: rotate(var(--a)) translateY(calc(var(--r) * -1)) perspective(600px) rotateX(0deg);
 }
 
-/* Honour a request for less motion: everything holds still. The eyes still
-   follow the pointer, which only moves when the visitor moves it. */
+/* --- the doorway: the door swings open -------------------------------------- */
+
+.door {
+  width: calc(var(--u) * 24);
+  height: calc(var(--u) * 34);
+}
+.door-arch {
+  position: absolute;
+  inset: 0;
+  background: var(--yellow);
+  border: calc(var(--u) * 0.45) solid var(--ink);
+  border-radius: calc(var(--u) * 12) calc(var(--u) * 12) 0 0;
+  box-shadow: calc(var(--u) * 0.8) calc(var(--u) * 0.8) 0 var(--orange);
+}
+.door-inside,
+.door-leaf {
+  position: absolute;
+  top: calc(var(--u) * 2.4);
+  left: calc(var(--u) * 2.4);
+  right: calc(var(--u) * 2.4);
+  bottom: 0;
+  border: calc(var(--u) * 0.45) solid var(--ink);
+  border-radius: calc(var(--u) * 9.6) calc(var(--u) * 9.6) 0 0;
+}
+.door-inside {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 25% 20%, var(--paper) 0 2px, transparent 3px),
+    radial-gradient(circle at 70% 35%, var(--yellow) 0 3px, transparent 4px),
+    radial-gradient(circle at 40% 75%, var(--pink) 0 2px, transparent 3px),
+    radial-gradient(circle at 80% 80%, var(--paper) 0 2px, transparent 3px),
+    radial-gradient(circle at 50% 50%, #3b1460, #120626 70%);
+}
+.door .prize-name { font-size: calc(var(--u) * 2.3); }
+.door-leaf {
+  z-index: 2;
+  pointer-events: none;
+  transform-origin: 0 50%;
+  transform: perspective(700px) rotateY(0deg);
+  transition: transform 0.4s steps(5, end);
+  animation: rattle 7s steps(1) var(--d, 0s) infinite;
+  background:
+    repeating-conic-gradient(var(--blue) 0 25%, #0850c2 0 50%) 0 0 / calc(var(--u) * 4) calc(var(--u) * 4);
+  box-shadow: inset 0 0 0 calc(var(--u) * 0.9) var(--purple), inset 0 0 0 calc(var(--u) * 1.3) var(--ink);
+}
+.door-leaf::after { /* knob */
+  content: "";
+  position: absolute;
+  right: calc(var(--u) * 2);
+  top: 55%;
+  width: calc(var(--u) * 2.2);
+  height: calc(var(--u) * 2.2);
+  background: var(--yellow);
+  border: calc(var(--u) * 0.35) solid var(--ink);
+  border-radius: 50%;
+}
+@keyframes rattle {
+  0%, 90%, 98%, 100% { transform: perspective(700px) rotateY(0deg); }
+  92%, 96% { transform: perspective(700px) rotateY(-14deg); }
+  94% { transform: perspective(700px) rotateY(-4deg); }
+}
+.door:is(:hover, :focus-visible, .is-open) .door-leaf {
+  animation: none;
+  transform: perspective(700px) rotateY(-105deg);
+}
+.door-steps,
+.door-steps::before,
+.door-steps::after {
+  position: absolute;
+  height: calc(var(--u) * 2);
+  background: var(--red);
+  border: calc(var(--u) * 0.35) solid var(--ink);
+}
+.door-steps {
+  top: 100%;
+  left: -6%;
+  right: -6%;
+}
+.door-steps::before,
+.door-steps::after { content: ""; }
+.door-steps::before { top: 100%; left: -10%; right: -10%; }
+.door-steps::after { top: 200%; left: -20%; right: -20%; }
+
+@media (max-width: 560px) and (orientation: portrait) {
+  .chrome { -webkit-text-stroke-width: 1.5px; }
+}
+
+/* Honour a request for less motion: everything holds still, and portals open
+   at once. The eyes still follow the pointer, which moves only when the
+   visitor moves it. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     animation: none !important;
     transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
   }
 }

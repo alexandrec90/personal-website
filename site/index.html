@@ -12,48 +12,57 @@
   <script src="psych.js" defer></script>
 </head>
 <body>
-  <!-- Every link is a mouth: the lips part on hover or keyboard focus.
-       Copy this shape for a new one:
-       <a class="mouth" href="..."><span class="mouth-throat" aria-hidden="true"></span><span class="mouth-word">Label</span><span class="lip lip-top" aria-hidden="true"></span><span class="lip lip-bottom" aria-hidden="true"></span></a> -->
-  <header class="site-header">
-    <a class="mouth mouth-big" href="index.html"><span class="mouth-throat" aria-hidden="true"></span><span class="mouth-word">Your Name</span><span class="lip lip-top" aria-hidden="true"></span><span class="lip lip-bottom" aria-hidden="true"></span></a>
-    <nav aria-label="Sections">
-      <a class="mouth" href="#software"><span class="mouth-throat" aria-hidden="true"></span><span class="mouth-word">Software</span><span class="lip lip-top" aria-hidden="true"></span><span class="lip lip-bottom" aria-hidden="true"></span></a>
-      <a class="mouth" href="#games"><span class="mouth-throat" aria-hidden="true"></span><span class="mouth-word">Games</span><span class="lip lip-top" aria-hidden="true"></span><span class="lip lip-bottom" aria-hidden="true"></span></a>
-    </nav>
-  </header>
+  <!--
+    One screen, no menus. Everything a visitor can use is a *portal*: an object that
+    stays shut until hovered or focused, then opens on the .prize inside it.
+    Four kinds: a mouth, an eye, a flower and a doorway. Each sits in a .slot-N.
 
-  <main>
-    <section class="panel panel-blue hero">
-      <div class="hero-screen">
-        <h1 class="chrome">Small tools, made with care.</h1>
-        <p>Software and games, free to download.</p>
-      </div>
-    </section>
+    A portal with nothing to download yet is a <span ... tabindex="0">. When the file
+    exists, copy it to site/downloads/ (under 25 MB), turn that span into
+      <a class="portal KIND slot-N" href="downloads/the-file.exe" download> ... </a>
+    keeping everything inside it, and change its .prize-note to "Download".
+  -->
+  <main class="scene">
+    <header class="title">
+      <h1 class="chrome">Your Name</h1>
+      <p class="tagline">poke around — things are hiding</p>
+    </header>
 
-    <section id="software" class="panel section">
-      <h2 class="chrome">Software</h2>
-      <article class="card">
-        <div>
-          <h3>skinamp</h3>
-          <p>Short description of skinamp goes here.</p>
-          <p class="meta">Windows</p>
-        </div>
-        <!-- When the installer exists: copy it to site/downloads/skinamp-setup.exe
-             (must be under 25 MB) and replace this span with a mouth:
-             <a class="mouth" href="downloads/skinamp-setup.exe" download><span class="mouth-throat" aria-hidden="true"></span><span class="mouth-word">Download</span><span class="lip lip-top" aria-hidden="true"></span><span class="lip lip-bottom" aria-hidden="true"></span></a> -->
-        <span class="sleepy" aria-disabled="true"><span class="sleepy-z" aria-hidden="true">z Z z</span>Coming soon</span>
-      </article>
-    </section>
+    <span class="portal eye slot-1" tabindex="0">
+      <span class="eye-white" aria-hidden="true"></span>
+      <span class="eye-iris"><span class="prize"><span class="prize-name">???</span><span class="prize-note">coming soon</span></span></span>
+      <span class="eye-lid lid-bottom" aria-hidden="true"></span>
+      <span class="eye-lid lid-top" aria-hidden="true"></span>
+    </span>
 
-    <section id="games" class="panel panel-orange section">
-      <h2 class="chrome">Games</h2>
-      <p class="muted">Browser games are on the way.</p>
-    </section>
+    <span class="portal mouth slot-2" tabindex="0">
+      <span class="mouth-throat" aria-hidden="true"></span>
+      <span class="prize"><span class="prize-name">skinamp</span><span class="prize-note">coming soon</span></span>
+      <span class="lip lip-top" aria-hidden="true"></span>
+      <span class="lip lip-bottom" aria-hidden="true"></span>
+    </span>
+
+    <span class="portal flower slot-3" tabindex="0">
+      <span class="flower-stem" aria-hidden="true"></span>
+      <span class="flower-disc"><span class="prize"><span class="prize-name">???</span><span class="prize-note">coming soon</span></span></span>
+      <span class="petal" style="--a:0deg;--i:0" aria-hidden="true"></span>
+      <span class="petal" style="--a:45deg;--i:1" aria-hidden="true"></span>
+      <span class="petal" style="--a:90deg;--i:2" aria-hidden="true"></span>
+      <span class="petal" style="--a:135deg;--i:3" aria-hidden="true"></span>
+      <span class="petal" style="--a:180deg;--i:4" aria-hidden="true"></span>
+      <span class="petal" style="--a:225deg;--i:5" aria-hidden="true"></span>
+      <span class="petal" style="--a:270deg;--i:6" aria-hidden="true"></span>
+      <span class="petal" style="--a:315deg;--i:7" aria-hidden="true"></span>
+    </span>
+
+    <span class="portal door slot-4" tabindex="0">
+      <span class="door-arch" aria-hidden="true"></span>
+      <span class="door-inside"><span class="prize"><span class="prize-name">Games</span><span class="prize-note">coming soon</span></span></span>
+      <span class="door-leaf" aria-hidden="true"></span>
+      <span class="door-steps" aria-hidden="true"></span>
+    </span>
+
+    <footer class="credit">&copy; 2026 Your Name</footer>
   </main>
-
-  <footer class="site-footer">
-    <p>&copy; 2026 Your Name</p>
-  </footer>
 </body>
 </html>
