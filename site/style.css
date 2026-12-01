@@ -1,30 +1,142 @@
-/* Placeholder styling: a plain dark theme meant to be replaced. */
+/*
+ * Psychedelic toon theme: thick ink outlines, sticker panels, chrome lettering,
+ * and links that live inside mouths. psych.js draws the moving wallpaper and the
+ * cursor; without it this is still a dark, readable, fully working page.
+ *
+ * Motion is stepped (steps()) on purpose: 90s TV cartoons were shot on twos,
+ * and the jitter is the look.
+ */
+
 :root {
-  --bg: #0f1115;
-  --surface: #181b22;
-  --text: #e6e8ee;
-  --muted: #9aa1b2;
-  --accent: #6aa8ff;
-  --radius: 10px;
+  --ink: #0a0a0a;
+  --paper: #f6efe6;
+  --yellow: #ffc21a;
+  --purple: #c65ee8;
+  --blue: #0a6cff;
+  --red: #f23b3b;
+  --green: #8ad17a;
+  --orange: #ff8a1c;
+  --pink: #ff7eb6;
+  --throat: #4a0718;
+  --display: "Luckiest Guy", "Cooper Black", "Arial Rounded MT Bold", "Trebuchet MS", system-ui, sans-serif;
+  --body: "Trebuchet MS", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
 * { box-sizing: border-box; }
 
+html { background: var(--ink); }
+
 body {
   margin: 0;
-  background: var(--bg);
-  color: var(--text);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  min-height: 100vh;
+  color: var(--paper);
+  font-family: var(--body);
   line-height: 1.6;
+  /* What shows before (or without) psych.js: confetti on black. */
+  background:
+    radial-gradient(circle at 20% 30%, var(--purple) 0 4px, transparent 5px) 0 0 / 90px 90px,
+    radial-gradient(circle at 70% 60%, var(--blue) 0 5px, transparent 6px) 0 0 / 130px 130px,
+    radial-gradient(circle at 40% 80%, var(--yellow) 0 3px, transparent 4px) 0 0 / 70px 70px,
+    var(--ink);
 }
 
-a { color: var(--accent); text-decoration: none; }
-a:hover { text-decoration: underline; }
+a { color: inherit; }
+
+/* --- the wallpaper (drawn by psych.js) ---------------------------------- */
+
+#psych-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+#psych-bg svg { display: block; }
+
+#psych-bg .jit,
+#psych-bg .spin,
+#psych-bg .twinkle,
+#psych-bg .blinker,
+#psych-bg .lid,
+#psych-bg .tongue {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+#psych-bg .jit { animation: jit 0.5s steps(1) infinite; }
+@keyframes jit {
+  0% { transform: none; }
+  25% { transform: translate(2px, -1.5px) rotate(1.4deg); }
+  50% { transform: translate(-1.5px, 1px) rotate(-1deg); }
+  75% { transform: translate(1px, 2px) rotate(0.6deg); }
+}
+
+#psych-bg .spin { animation: spin 7s steps(28) infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+#psych-bg .twinkle { animation: twinkle 1.5s steps(1) infinite; }
+@keyframes twinkle {
+  0% { transform: none; }
+  35% { transform: scale(0.78) rotate(12deg); }
+  70% { transform: scale(1.12) rotate(-6deg); }
+}
+
+/* Eyelids rest a little lowered and snap shut on a blink. */
+#psych-bg .lid {
+  transform-origin: 50% 0;
+  transform: scaleY(0.3);
+  transition: transform 0.12s steps(2);
+}
+#psych-bg .blink .lid { transform: scaleY(1); }
+#psych-bg .blinker { transition: transform 0.1s steps(2); }
+#psych-bg .blink .blinker { transform: scaleY(0.12); }
+
+#psych-bg .tongue {
+  transform-origin: 0 50%;
+  animation: flick 2.2s steps(1) infinite;
+}
+@keyframes flick {
+  0%, 70%, 90%, 100% { transform: scaleX(0); }
+  75%, 85% { transform: scaleX(1); }
+  80% { transform: scaleX(0.35); }
+}
+
+/* --- the cursor (drawn by psych.js) -------------------------------------- */
+
+/* Only once psych.js has drawn its own cursor: never hide the native one blind. */
+html.toon-cursor,
+html.toon-cursor * { cursor: none !important; }
+
+#toon-cursor {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 2147483647;
+  pointer-events: none;
+  opacity: 0;
+  will-change: transform;
+}
+#toon-cursor.is-live { opacity: 1; }
+#toon-cursor svg {
+  display: block;
+  overflow: visible;
+  transform-origin: 6px 4px;
+  transition: transform 0.08s steps(2);
+}
+#toon-cursor .cur-hand { display: none; }
+#toon-cursor.is-hand .cur-hand { display: inline; }
+#toon-cursor.is-hand .cur-arrow { display: none; }
+#toon-cursor.is-hand svg { transform-origin: 16px 1px; }
+#toon-cursor.is-down svg { transform: scale(0.82) rotate(-10deg); }
+
+/* --- layout -------------------------------------------------------------- */
 
 .site-header,
 main,
 .site-footer {
-  max-width: 880px;
+  position: relative;
+  z-index: 1;
+  max-width: 920px;
   margin: 0 auto;
   padding: 0 24px;
 }
@@ -33,50 +145,301 @@ main,
   display: flex;
   justify-content: space-between;
   align-items: center;
-  height: 72px;
+  flex-wrap: wrap;
+  gap: 20px;
+  padding-top: 28px;
+  padding-bottom: 12px;
+}
+.site-header nav { display: flex; flex-wrap: wrap; gap: 18px; }
+
+/* Sticker panels: paper, ink border, an offset shadow that boils. */
+.panel {
+  --shadow: var(--purple);
+  background: var(--paper);
+  color: var(--ink);
+  border: 4px solid var(--ink);
+  border-radius: 30px;
+  padding: 28px;
+  margin: 40px 0;
+  box-shadow: 9px 9px 0 var(--shadow);
+  animation: shadow-boil 0.45s steps(1) infinite;
+}
+@keyframes shadow-boil {
+  0% { box-shadow: 9px 9px 0 var(--shadow); }
+  33% { box-shadow: 10px 8px 0 var(--shadow); }
+  66% { box-shadow: 8px 10px 0 var(--shadow); }
+}
+.panel-blue { --shadow: var(--blue); }
+.panel-orange { --shadow: var(--orange); }
+.panel-green { --shadow: var(--green); }
+
+/* --- chrome lettering ---------------------------------------------------- */
+
+.chrome {
+  font-family: var(--display);
+  font-weight: normal;
+  letter-spacing: 0.03em;
+  color: var(--paper);
+}
+@supports ((background-clip: text) or (-webkit-background-clip: text)) {
+  .chrome {
+    background-image:
+      linear-gradient(105deg, transparent 35%, rgba(255, 126, 182, 0.85) 44%, rgba(138, 209, 122, 0.8) 50%, rgba(10, 108, 255, 0.8) 56%, transparent 65%),
+      linear-gradient(180deg, #ffffff 0%, #dfe6f5 28%, #7d8aa8 47%, #2c3346 50%, #c9d4ee 54%, #ffffff 78%, #aab6d3 100%);
+    background-size: 300% 100%, 100% 100%;
+    background-repeat: no-repeat;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    -webkit-text-stroke: 2px var(--ink);
+    filter: drop-shadow(4px 4px 0 var(--ink));
+    animation: sheen 2.4s steps(12) infinite;
+  }
+}
+@keyframes sheen {
+  from { background-position: 100% 0, 0 0; }
+  to { background-position: 0% 0, 0 0; }
 }
 
-.brand { color: var(--text); font-weight: 700; font-size: 1.1rem; }
-.site-header nav a { margin-left: 20px; color: var(--muted); }
-.site-header nav a:hover { color: var(--text); text-decoration: none; }
+/* --- mouths: every link lives behind a pair of lips ---------------------- */
 
-.hero { padding: 80px 0 56px; }
-.hero h1 { font-size: clamp(2rem, 5vw, 3rem); margin: 0 0 12px; line-height: 1.15; }
-.hero p { color: var(--muted); font-size: 1.15rem; margin: 0; }
+.mouth {
+  --lip-open: 64%;
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  min-width: 7.5em;
+  padding: 0.8em 1.6em;
+  margin: 0.4em 0;
+  font-family: var(--display);
+  font-size: 1.1rem;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  color: var(--yellow);
+  text-decoration: none;
+  isolation: isolate;
+  outline: none;
+}
+.mouth:hover,
+.mouth:focus-visible {
+  z-index: 5;
+  animation: chomp 0.5s steps(1) infinite;
+}
+@keyframes chomp {
+  0% { transform: rotate(-1.5deg) scale(1.06); }
+  50% { transform: rotate(1.5deg) scale(1.09); }
+}
 
-.section { padding: 32px 0; }
-.section h2 { font-size: 1.4rem; margin: 0 0 16px; }
+.mouth-throat {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  border: 4px solid var(--ink);
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 40%, #8c1230, var(--throat) 70%);
+}
+.mouth-throat::before { /* top teeth */
+  content: "";
+  position: absolute;
+  left: 14%;
+  right: 14%;
+  top: 0;
+  height: 24%;
+  border-bottom: 3px solid var(--ink);
+  border-radius: 0 0 6px 6px;
+  background: repeating-linear-gradient(90deg, var(--paper) 0 13px, var(--ink) 13px 15px);
+}
+.mouth-throat::after { /* tongue */
+  content: "";
+  position: absolute;
+  left: 28%;
+  right: 28%;
+  bottom: -22%;
+  height: 55%;
+  border: 3px solid var(--ink);
+  border-radius: 50% 50% 0 0;
+  background: var(--pink);
+}
+.mouth:focus-visible .mouth-throat { box-shadow: 0 0 0 4px var(--yellow); }
+
+.mouth-word {
+  position: relative;
+  z-index: 1;
+  white-space: nowrap;
+  text-shadow:
+    2px 2px 0 var(--ink), -1px -1px 0 var(--ink),
+    1px -1px 0 var(--ink), -1px 1px 0 var(--ink);
+}
+
+.lip {
+  position: absolute;
+  left: -4%;
+  right: -4%;
+  z-index: 2;
+  height: 56%;
+  pointer-events: none;
+  background: center / 100% 100% no-repeat;
+  transition: transform 0.21s steps(3, end);
+  animation: 9s steps(1) var(--d, 0s) infinite;
+}
+.lip-top {
+  top: -6%;
+  animation-name: mutter-top;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 60' preserveAspectRatio='none'%3E%3Cpath d='M3 58C3 26 40 4 78 6Q100 18 122 6C160 4 197 26 197 58Z' fill='%23ff4f8b' stroke='%230a0a0a' stroke-width='4' stroke-linejoin='round' vector-effect='non-scaling-stroke'/%3E%3Cpath d='M38 32Q60 18 86 22' fill='none' stroke='%23ffd1e3' stroke-width='4' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+}
+.lip-bottom {
+  bottom: -6%;
+  animation-name: mutter-bottom;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 60' preserveAspectRatio='none'%3E%3Cpath d='M3 2C3 34 50 58 100 58C150 58 197 34 197 2Z' fill='%23ff4f8b' stroke='%230a0a0a' stroke-width='4' stroke-linejoin='round' vector-effect='non-scaling-stroke'/%3E%3Cpath d='M118 40Q140 38 156 28' fill='none' stroke='%23ffd1e3' stroke-width='4' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+}
+
+/* Closed mouths mumble now and then, showing a sliver of what is inside. */
+@keyframes mutter-top {
+  0%, 88%, 97%, 100% { transform: none; }
+  90%, 95% { transform: translateY(-16%); }
+  93% { transform: translateY(-6%); }
+}
+@keyframes mutter-bottom {
+  0%, 88%, 97%, 100% { transform: none; }
+  90%, 95% { transform: translateY(16%); }
+  93% { transform: translateY(6%); }
+}
+
+.mouth:hover .lip,
+.mouth:focus-visible .lip { animation: none; }
+.mouth:hover .lip-top,
+.mouth:focus-visible .lip-top { transform: translateY(calc(-1 * var(--lip-open))) rotate(-4deg); }
+.mouth:hover .lip-bottom,
+.mouth:focus-visible .lip-bottom { transform: translateY(var(--lip-open)) rotate(3deg); }
+
+/* No hover on touch screens: keep the mouths open so the links can be read. */
+@media (hover: none) {
+  .lip { animation: none; }
+  .lip-top { transform: translateY(calc(-1 * var(--lip-open))); }
+  .lip-bottom { transform: translateY(var(--lip-open)); }
+  .mouth { margin: 1em 0; }
+}
+
+.mouth-big { font-size: 1.35rem; }
+
+/* --- hero ---------------------------------------------------------------- */
+
+.hero { text-align: center; padding: 18px; }
+.hero-screen {
+  border: 4px solid var(--ink);
+  border-radius: 22px;
+  padding: 44px 20px 40px;
+  color: var(--paper);
+  background:
+    radial-gradient(circle at 12% 28%, rgba(255, 194, 26, 0.55) 0 9px, transparent 26px),
+    radial-gradient(circle at 82% 22%, rgba(10, 108, 255, 0.6) 0 12px, transparent 34px),
+    radial-gradient(circle at 68% 78%, rgba(198, 94, 232, 0.6) 0 10px, transparent 30px),
+    radial-gradient(circle at 26% 74%, rgba(138, 209, 122, 0.5) 0 8px, transparent 24px),
+    radial-gradient(circle at 50% 12%, rgba(242, 59, 59, 0.5) 0 6px, transparent 20px),
+    #1b0b1f;
+}
+.hero h1 {
+  margin: 0 0 14px;
+  font-size: clamp(2.4rem, 7vw, 4.6rem);
+  line-height: 1.05;
+}
+.hero p { margin: 0 0 8px; font-size: 1.15rem; }
+
+/* --- sections and cards -------------------------------------------------- */
+
+.section h2 {
+  margin: 0 0 18px;
+  font-size: clamp(1.8rem, 4vw, 2.4rem);
+  line-height: 1.1;
+}
 
 .card {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 24px;
-  background: var(--surface);
-  border-radius: var(--radius);
-  padding: 24px;
+  padding: 20px 22px;
+  background: #fff;
+  border: 3px solid var(--ink);
+  border-radius: 20px;
+  box-shadow: 5px 5px 0 var(--yellow);
 }
-.card h3 { margin: 0 0 4px; font-size: 1.2rem; }
-.card p { margin: 0; color: var(--muted); }
-.card .meta { font-size: 0.85rem; margin-top: 8px; }
-
-.button {
-  flex-shrink: 0;
+.card h3 {
+  margin: 0 0 4px;
+  font-family: var(--display);
+  font-weight: normal;
+  font-size: 1.6rem;
+  letter-spacing: 0.03em;
+}
+.card p { margin: 0; color: #3b3340; }
+.card .meta {
   display: inline-block;
-  padding: 10px 20px;
-  border-radius: var(--radius);
-  background: var(--accent);
-  color: #0b0d12;
-  font-weight: 600;
+  margin-top: 10px;
+  padding: 1px 10px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #fff;
+  background: var(--blue);
+  border: 2px solid var(--ink);
+  border-radius: 999px;
 }
-.button:hover { text-decoration: none; filter: brightness(1.1); }
-.button-disabled { background: #2a2f3a; color: var(--muted); cursor: default; }
-.button-disabled:hover { filter: none; }
 
-.muted { color: var(--muted); }
+/* Not a link yet, so not a mouth: a sleeping badge instead. */
+.sleepy {
+  position: relative;
+  flex-shrink: 0;
+  padding: 0.7em 1.2em;
+  font-family: var(--display);
+  letter-spacing: 0.04em;
+  color: #5b5260;
+  background: #eee5da;
+  border: 3px dashed var(--ink);
+  border-radius: 999px;
+}
+.sleepy-z {
+  position: absolute;
+  top: -1.2em;
+  right: -0.2em;
+  font-size: 0.95rem;
+  color: var(--purple);
+  -webkit-text-stroke: 1px var(--ink);
+  animation: snooze 1.8s steps(3) infinite;
+}
+@keyframes snooze {
+  from { transform: translate(0, 4px); opacity: 0.4; }
+  to { transform: translate(6px, -6px); opacity: 1; }
+}
 
-.site-footer { padding: 48px 24px; color: var(--muted); font-size: 0.85rem; }
+.muted { color: #5b5260; margin: 0; }
+
+/* --- footer -------------------------------------------------------------- */
+
+.site-footer { padding-top: 8px; padding-bottom: 48px; text-align: center; }
+.site-footer p {
+  display: inline-block;
+  margin: 0;
+  padding: 4px 16px;
+  font-size: 0.85rem;
+  color: var(--paper);
+  background: var(--ink);
+  border: 3px solid var(--paper);
+  border-radius: 999px;
+}
 
 @media (max-width: 560px) {
   .card { flex-direction: column; align-items: flex-start; }
+  .mouth { font-size: 0.95rem; min-width: 6em; }
+  .panel { padding: 20px; }
+}
+
+/* Honour a request for less motion: everything holds still. The eyes still
+   follow the pointer, which only moves when the visitor moves it. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
+  }
 }

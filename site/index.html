@@ -5,25 +5,34 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Your Name — Software</title>
   <meta name="description" content="Software and games, free to download.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&display=swap">
   <link rel="stylesheet" href="style.css">
+  <script src="psych.js" defer></script>
 </head>
 <body>
+  <!-- Every link is a mouth: the lips part on hover or keyboard focus.
+       Copy this shape for a new one:
+       <a class="mouth" href="..."><span class="mouth-throat" aria-hidden="true"></span><span class="mouth-word">Label</span><span class="lip lip-top" aria-hidden="true"></span><span class="lip lip-bottom" aria-hidden="true"></span></a> -->
   <header class="site-header">
-    <a class="brand" href="index.html">Your Name</a>
-    <nav>
-      <a href="#software">Software</a>
-      <a href="#games">Games</a>
+    <a class="mouth mouth-big" href="index.html"><span class="mouth-throat" aria-hidden="true"></span><span class="mouth-word">Your Name</span><span class="lip lip-top" aria-hidden="true"></span><span class="lip lip-bottom" aria-hidden="true"></span></a>
+    <nav aria-label="Sections">
+      <a class="mouth" href="#software"><span class="mouth-throat" aria-hidden="true"></span><span class="mouth-word">Software</span><span class="lip lip-top" aria-hidden="true"></span><span class="lip lip-bottom" aria-hidden="true"></span></a>
+      <a class="mouth" href="#games"><span class="mouth-throat" aria-hidden="true"></span><span class="mouth-word">Games</span><span class="lip lip-top" aria-hidden="true"></span><span class="lip lip-bottom" aria-hidden="true"></span></a>
     </nav>
   </header>
 
   <main>
-    <section class="hero">
-      <h1>Small tools, made with care.</h1>
-      <p>Software and games, free to download.</p>
+    <section class="panel panel-blue hero">
+      <div class="hero-screen">
+        <h1 class="chrome">Small tools, made with care.</h1>
+        <p>Software and games, free to download.</p>
+      </div>
     </section>
 
-    <section id="software" class="section">
-      <h2>Software</h2>
+    <section id="software" class="panel section">
+      <h2 class="chrome">Software</h2>
       <article class="card">
         <div>
           <h3>skinamp</h3>
@@ -31,14 +40,14 @@
           <p class="meta">Windows</p>
         </div>
         <!-- When the installer exists: copy it to site/downloads/skinamp-setup.exe
-             (must be under 25 MB) and replace this span with
-             <a class="button" href="downloads/skinamp-setup.exe" download>Download</a> -->
-        <span class="button button-disabled" aria-disabled="true">Coming soon</span>
+             (must be under 25 MB) and replace this span with a mouth:
+             <a class="mouth" href="downloads/skinamp-setup.exe" download><span class="mouth-throat" aria-hidden="true"></span><span class="mouth-word">Download</span><span class="lip lip-top" aria-hidden="true"></span><span class="lip lip-bottom" aria-hidden="true"></span></a> -->
+        <span class="sleepy" aria-disabled="true"><span class="sleepy-z" aria-hidden="true">z Z z</span>Coming soon</span>
       </article>
     </section>
 
-    <section id="games" class="section">
-      <h2>Games</h2>
+    <section id="games" class="panel panel-orange section">
+      <h2 class="chrome">Games</h2>
       <p class="muted">Browser games are on the way.</p>
     </section>
   </main>
