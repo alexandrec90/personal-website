@@ -42,7 +42,8 @@ portal, or a portal missing one of its parts.
 **Deploying:** the site is live at <https://personal-website.alexandrec89.workers.dev/>.
 The Cloudflare Worker `personal-website` is connected to this repo and runs
 `npx wrangler deploy` on every push to `main`. `wrangler.jsonc` holds the settings: it
-serves `site/` and answers unknown paths with `site/404.html`. Keep it free of comments,
+serves `site/` and answers unknown paths with `site/404.html`. Every other branch is
+built with `npx wrangler preview`, which needs the file's empty `previews` block. Keep it free of comments,
 because `tests/test_site.py` reads it as plain JSON.
 
 **Adding an installer:** copy it to `site/downloads/` (each file must be under 25 MB,

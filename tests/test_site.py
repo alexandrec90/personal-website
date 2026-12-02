@@ -426,6 +426,13 @@ def test_wrangler_config_serves_site_with_custom_404():
     assert config["assets"]["not_found_handling"] == "404-page"
 
 
+def test_wrangler_config_allows_branch_previews():
+    # Cloudflare builds a non-main branch with `npx wrangler preview`, which
+    # refuses to run without a `previews` block, failing every PR's Workers Build.
+    config = json.loads((SITE.parent / "wrangler.jsonc").read_text(encoding="utf-8"))
+    assert config["previews"] == {}
+
+
 def test_site_does_not_mention_github():
     # The site is meant to be indistinguishable from a self-run one.
     offenders = [
