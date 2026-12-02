@@ -28,12 +28,8 @@ preview it.
 
 **The look:** one screen of psychedelic 90s cartoon, with no scrolling and no menus.
 `site/psych.js` draws the wallpaper in three parallax layers (drifting stars, snakes
-slithering across, eyes that follow the pointer, melting smileys, mushrooms on snaky
-stems, spiral-eyed flowers, skulls sprouting mushrooms and flowers, and now and then a
-flyer crossing the screen: a cat on a rainbow, a UFO, a smiling cloud, a winged
-eyeball) and the jittery cartoon cursor. Drifting things are drawn on canvases; the
-fixed motifs are one SVG changed only 12 times a second, which is what keeps it fast.
-Everything a
+slithering across, eyes that follow the pointer, melting smileys, dancing mushrooms,
+skulls sprouting mushrooms and flowers) and the jittery cartoon cursor. Everything a
 visitor can use is a *portal* (a mouth, an eye, a flower bud or a doorway) that stays
 shut until hovered or focused and then opens on what is inside. The comment at the top
 of `site/index.html` explains them. `tests/test_site.py` fails on a link outside a

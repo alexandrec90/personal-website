@@ -139,64 +139,9 @@ def unhidden_items(html: str) -> list[str]:
     return bad
 
 
-def _strip_comments(css: str) -> str:
-    return re.sub(r"/\*.*?\*/", "", css, flags=re.DOTALL)
-
-
-def keyframe_offsets(css: str) -> dict[str, list[float]]:
-    """Each `@keyframes` block's offsets as fractions of a cycle, sorted, ends included."""
-    found = {}
-    pattern = r"@keyframes\s+([\w-]+)\s*\{((?:[^{}]*\{[^{}]*\})*)[^{}]*\}"
-    for name, body in re.findall(pattern, _strip_comments(css)):
-        offsets = {0.0, 1.0}
-        for selector in re.findall(r"([^{}]+)\{", body):
-            for part in (p.strip() for p in selector.split(",")):
-                named = {"from": 0.0, "to": 1.0}
-                offsets.add(named[part] if part in named else float(part.rstrip("%")) / 100)
-        found[name] = sorted(offsets)
-    return found
-
-
-_NOT_A_NAME = re.compile(
-    r"[\d.]+m?s|infinite|linear|ease[\w-]*|alternate[\w-]*|normal|forwards|backwards|both"
-)
-
-
-def background_animations(css: str) -> list[tuple[str, str, float, int]]:
-    """(selector, keyframes, duration in s, steps or 0) of each `#psych-bg` animation."""
-    found = []
-    for selector, body in re.findall(r"([^{}]+)\{([^{}]*)\}", _strip_comments(css)):
-        selector = selector.strip()
-        declared = re.search(r"(?<![\w-])animation\s*:\s*([^;]+)", body)
-        if not selector.startswith("#psych-bg") or not declared:
-            continue
-        value = declared.group(1)
-        duration = re.search(r"(?<![\w.])(\d*\.?\d+)s\b", value)
-        steps = re.search(r"steps\(\s*(\d+)", value)
-        tokens = re.sub(r"steps\([^)]*\)", " ", value).split()
-        name = next(t for t in tokens if not _NOT_A_NAME.fullmatch(t))
-        found.append(
-            (
-                selector,
-                name,
-                float(duration.group(1)) if duration else 0.0,
-                int(steps.group(1)) if steps else 0,
-            )
-        )
-    return found
-
-
-def pose_change_times(duration: float, steps: int, offsets: list[float]) -> list[float]:
-    """Seconds into a cycle at which a stepped animation jumps to a new pose."""
-    times = []
-    for start, end in zip(offsets, offsets[1:], strict=False):
-        times.extend(duration * (start + (end - start) * j / steps) for j in range(steps))
-    return times
-
-
 def cursor_hiding_selectors(css: str) -> list[str]:
     """Selectors of every rule that sets `cursor: none`."""
-    css = _strip_comments(css)
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.DOTALL)
     selectors: list[str] = []
     for selector, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css):
         if re.search(r"cursor\s*:\s*none", body):
@@ -315,29 +260,6 @@ def test_cursor_hiding_selectors_splits_selector_lists_and_skips_others():
     assert cursor_hiding_selectors(css) == ["a", "b", "d"]
 
 
-def test_keyframe_offsets_reads_percent_lists_from_and_to():
-    css = "@keyframes a { 0%, 50% { x: 1 } 75% { x: 2 } } @keyframes b { to { x: 3 } } /* @keyframes c { 10% {} } */"
-    assert keyframe_offsets(css) == {"a": [0.0, 0.5, 0.75, 1.0], "b": [0.0, 1.0]}
-
-
-def test_background_animations_reads_only_wallpaper_rules():
-    css = (
-        "#psych-bg .a { animation: jit 0.5s steps(1) infinite; }\n"
-        "#psych-bg .b { transform: none; }\n"
-        ".mouth { animation: chomp 2s steps(3) infinite; }\n"
-        "#psych-bg .c { animation: spin 7s linear infinite; }"
-    )
-    assert background_animations(css) == [
-        ("#psych-bg .a", "jit", 0.5, 1),
-        ("#psych-bg .c", "spin", 7.0, 0),
-    ]
-
-
-def test_pose_change_times_splits_each_segment_into_its_steps():
-    assert pose_change_times(2.0, 1, [0.0, 0.25, 1.0]) == [0.0, 0.5]
-    assert pose_change_times(1.0, 4, [0.0, 1.0]) == [0.0, 0.25, 0.5, 0.75]
-
-
 def test_cursor_hiding_selectors_reads_inside_media_and_ignores_comments():
     css = "/* x { cursor: none } */ @media (hover: hover) { e { color: red; cursor: none } }"
     assert cursor_hiding_selectors(css) == ["e"]
@@ -381,20 +303,6 @@ def test_native_cursor_is_hidden_only_after_script_draws_its_own():
     selectors = cursor_hiding_selectors((SITE / "style.css").read_text(encoding="utf-8"))
     assert selectors
     assert all(s.startswith("html.toon-cursor") for s in selectors)
-
-
-def test_wallpaper_animations_step_on_the_twos():
-    # The fixed motifs share one SVG that repaints whenever anything in it moves.
-    # Stepping every animation on psych.js's 1/12 s grid keeps that to 12 repaints a
-    # second; one off the grid repaints it on every display frame and the page crawls.
-    css = (SITE / "style.css").read_text(encoding="utf-8")
-    frames = keyframe_offsets(css)
-    animations = background_animations(css)
-    assert animations
-    for selector, name, duration, steps in animations:
-        assert steps, f"{selector} is not stepped"
-        for t in pose_change_times(duration, steps, frames[name]):
-            assert abs(t * 12 - round(t * 12)) < 0.01, f"{selector} changes pose at {t:.4f}s"
 
 
 def test_site_honours_reduced_motion():
