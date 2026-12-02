@@ -157,7 +157,9 @@ def keyframe_offsets(css: str) -> dict[str, list[float]]:
     return found
 
 
-_NOT_A_NAME = re.compile(r"[\d.]+m?s|infinite|linear|ease[\w-]*|alternate[\w-]*|normal|forwards|backwards|both")
+_NOT_A_NAME = re.compile(
+    r"[\d.]+m?s|infinite|linear|ease[\w-]*|alternate[\w-]*|normal|forwards|backwards|both"
+)
 
 
 def background_animations(css: str) -> list[tuple[str, str, float, int]]:
