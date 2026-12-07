@@ -403,6 +403,24 @@ def test_site_honours_reduced_motion():
         assert "prefers-reduced-motion" in (SITE / name).read_text(encoding="utf-8"), name
 
 
+@pytest.mark.parametrize("page", sorted(SITE.rglob("*.html")), ids=lambda p: p.name)
+def test_site_page_links_the_svg_tab_icon(page: Path):
+    # The 404 page can be served at any depth, so it needs the root-relative path.
+    html = page.read_text(encoding="utf-8")
+    assert re.search(r'<link rel="icon" href="/?favicon\.svg" type="image/svg\+xml">', html)
+
+
+def test_tab_icon_is_an_svg_document():
+    svg = (SITE / "favicon.svg").read_text(encoding="utf-8")
+    assert svg.lstrip().startswith("<svg") and 'xmlns="http://www.w3.org/2000/svg"' in svg
+    assert "viewBox=" in svg
+
+
+def test_home_page_title():
+    html = (SITE / "index.html").read_text(encoding="utf-8")
+    assert re.search(r"<title>Alexanadu</title>", html)
+
+
 def test_site_has_home_and_404_pages():
     assert (SITE / "index.html").is_file()
     assert (SITE / "404.html").is_file()
