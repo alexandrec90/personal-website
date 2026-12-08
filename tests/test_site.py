@@ -17,11 +17,6 @@ import pytest
 
 SITE = Path(__file__).resolve().parent.parent / "site"
 
-# Standalone documents (the resume) served as they are: not part of the toon
-# scene, so the scene's own rules (portals only, psych.js loaded) skip them.
-DOCS = SITE / "docs"
-SCENE_PAGES = sorted(p for p in SITE.rglob("*.html") if DOCS not in p.parents)
-
 # Cloudflare Pages rejects a deploy containing any single file larger than this.
 PAGES_MAX_FILE_BYTES = 25 * 1024 * 1024
 
@@ -81,10 +76,7 @@ def oversized_files(root: Path, limit: int) -> list[Path]:
 PORTAL_PARTS = {
     "mouth": ("mouth-throat", "prize", "lip-top", "lip-bottom"),
     "eye": ("eye-white", "eye-iris", "prize", "lid-top", "lid-bottom"),
-    "sun": ("sun-rays", "sun-disc", "prize", "sun-face"),
-    "flower": ("seg", "flower-disc", "prize", "flower-face"),
-    "smiley": ("smiley-face", "smiley-mouth", "prize", "smiley-smile"),
-    "skull": ("skull-head", "skull-jaw", "skull-throat", "prize", "seg"),
+    "flower": ("flower-disc", "prize", "petal"),
     "door": ("door-inside", "prize", "door-leaf"),
 }
 
@@ -201,27 +193,6 @@ def pose_change_times(duration: float, steps: int, offsets: list[float]) -> list
     for start, end in pairwise(offsets):
         times.extend(duration * (start + (end - start) * j / steps) for j in range(steps))
     return times
-
-
-def slot_settings(css: str) -> dict[str, dict[str, str]]:
-    """Custom properties of each top-level `.slot-N` rule, outside any `@media`."""
-    css = _strip_comments(css)
-    css = re.sub(r"@media[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}", "", css)
-    found: dict[str, dict[str, str]] = {}
-    for name, body in re.findall(r"\.(slot-\d+)\s*\{([^{}]*)\}", css):
-        found[name] = dict(re.findall(r"(--[\w-]+)\s*:\s*([^;]+?)\s*(?:;|$)", body))
-    return found
-
-
-def portal_slots(html: str) -> dict[str, str]:
-    """Each portal kind on the page and the `slot-N` class it sits in."""
-    found = {}
-    for portal in portals(html):
-        kind = portal_kind(portal)
-        slot = next((c for c in portal.classes if re.fullmatch(r"slot-\d+", c)), None)
-        if kind and slot:
-            found[kind] = slot
-    return found
 
 
 def cursor_hiding_selectors(css: str) -> list[str]:
@@ -368,29 +339,6 @@ def test_pose_change_times_splits_each_segment_into_its_steps():
     assert pose_change_times(1.0, 4, [0.0, 1.0]) == [0.0, 0.25, 0.5, 0.75]
 
 
-def test_slot_settings_reads_top_level_slots_and_skips_media():
-    css = (
-        ".slot-1 { --x: 10%; --k: 1.2; }\n"
-        "/* .slot-9 { --x: 1%; } */\n"
-        "@media (orientation: portrait) { :root { --u0: 1px; } .slot-1 { --x: 99%; } }\n"
-        ".slot-2 { --x: 50%; --y: 5% }\n"
-        ".other { --x: 0; }"
-    )
-    assert slot_settings(css) == {
-        "slot-1": {"--x": "10%", "--k": "1.2"},
-        "slot-2": {"--x": "50%", "--y": "5%"},
-    }
-
-
-def test_portal_slots_maps_each_kind_to_its_slot():
-    html = (
-        '<span class="portal sun slot-1" tabindex="0"></span>'
-        '<a class="portal door slot-4" href="d"></a>'
-        '<span class="portal eye" tabindex="0"></span>'
-    )
-    assert portal_slots(html) == {"sun": "slot-1", "door": "slot-4"}
-
-
 def test_cursor_hiding_selectors_reads_inside_media_and_ignores_comments():
     css = "/* x { cursor: none } */ @media (hover: hover) { e { color: red; cursor: none } }"
     assert cursor_hiding_selectors(css) == ["e"]
@@ -399,45 +347,16 @@ def test_cursor_hiding_selectors_reads_inside_media_and_ignores_comments():
 # --- the real site ----------------------------------------------------------
 
 
-@pytest.mark.parametrize("page", SCENE_PAGES, ids=lambda p: p.name)
+@pytest.mark.parametrize("page", sorted(SITE.rglob("*.html")), ids=lambda p: p.name)
 def test_site_hides_every_link_in_a_portal(page: Path):
     # The design puts every interactive thing inside an object that opens on
-    # hover/focus: a sun, a mouth, an eye, a doorway, a flower, a smiley or a skull.
+    # hover/focus: a mouth, an eye, a flower or a doorway.
     assert unhidden_items(page.read_text(encoding="utf-8")) == []
 
 
 def test_home_page_has_one_portal_of_each_kind():
     found = portals((SITE / "index.html").read_text(encoding="utf-8"))
     assert sorted(portal_kind(f) or "" for f in found) == sorted(PORTAL_PARTS)
-
-
-def test_home_page_puts_the_sun_top_left():
-    html = (SITE / "index.html").read_text(encoding="utf-8")
-    slot = slot_settings((SITE / "style.css").read_text(encoding="utf-8"))[
-        portal_slots(html)["sun"]
-    ]
-    assert float(slot["--x"].rstrip("%")) < 30
-    assert float(slot["--y"].rstrip("%")) < 35
-
-
-def test_home_page_portals_come_in_different_sizes():
-    # Four portals of one size read as a tidy grid; the design wants them scattered.
-    html = (SITE / "index.html").read_text(encoding="utf-8")
-    slots = slot_settings((SITE / "style.css").read_text(encoding="utf-8"))
-    scales = [slots[slot]["--k"] for slot in portal_slots(html).values()]
-    assert len(scales) == len(PORTAL_PARTS)
-    assert len(set(scales)) == len(scales)
-
-
-def test_site_cannot_be_selected_or_dragged():
-    # Holding the button and moving would otherwise select text or start a native
-    # drag, which freezes the cartoon cursor and shows the browser's no-drop sign.
-    css = _strip_comments((SITE / "style.css").read_text(encoding="utf-8"))
-    assert re.search(r"(?<![\w-])user-select\s*:\s*none", css)
-    assert re.search(r"-webkit-user-drag\s*:\s*none", css)
-    js = (SITE / "psych.js").read_text(encoding="utf-8")
-    for event in ("dragstart", "selectstart"):
-        assert f'"{event}"' in js, event
 
 
 @pytest.mark.parametrize("page", sorted(SITE.rglob("*.html")), ids=lambda p: p.name)
@@ -450,7 +369,7 @@ def test_site_is_one_screen_that_never_scrolls():
     assert re.search(r"html,\s*body\s*\{[^}]*overflow:\s*hidden", css)
 
 
-@pytest.mark.parametrize("page", SCENE_PAGES, ids=lambda p: p.name)
+@pytest.mark.parametrize("page", sorted(SITE.rglob("*.html")), ids=lambda p: p.name)
 def test_site_page_loads_the_toon_layer(page: Path):
     html = page.read_text(encoding="utf-8")
     assert re.search(r'<script src="/?psych\.js" defer></script>', html)
@@ -532,52 +451,13 @@ def test_wrangler_config_allows_branch_previews():
     assert config["previews"] == {}
 
 
-def test_site_does_not_reveal_where_it_is_built_or_hosted():
-    # The site is meant to be indistinguishable from a self-run one. Linking to
-    # the owner's GitHub profile is deliberate; pointing at this site's own
-    # repository, or loading anything GitHub hosts, is not.
-    giveaways = ("alexandrec90/personal-website", "github.io", "githubusercontent")
+def test_site_does_not_mention_github():
+    # The site is meant to be indistinguishable from a self-run one.
     offenders = [
-        f"{p.name}: {g}"
+        p.name
         for p in SITE.rglob("*")
-        if p.is_file() and p.suffix in {".html", ".css", ".js"}
-        for g in giveaways
-        if g in p.read_text(encoding="utf-8").lower()
+        if p.is_file()
+        and p.suffix in {".html", ".css", ".js"}
+        and "github" in p.read_text(encoding="utf-8").lower()
     ]
     assert offenders == []
-
-
-def anchor_attrs(html: str) -> dict[str, dict[str, str | None]]:
-    """Each `<a href>` in the document: its href mapped to all its attributes."""
-
-    class _Anchors(HTMLParser):
-        def __init__(self) -> None:
-            super().__init__()
-            self.found: dict[str, dict[str, str | None]] = {}
-
-        def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-            found = dict(attrs)
-            if tag == "a" and found.get("href"):
-                self.found[str(found["href"])] = found
-
-    parser = _Anchors()
-    parser.feed(html)
-    return parser.found
-
-
-def test_anchor_attrs_maps_href_to_attributes_and_skips_bare_anchors():
-    html = '<a href="x" target="_blank">x</a><a name="y">y</a><p href="z"></p>'
-    assert anchor_attrs(html) == {"x": {"href": "x", "target": "_blank"}}
-
-
-def test_home_page_links_to_resume_linkedin_and_github_in_new_tabs():
-    links = anchor_attrs((SITE / "index.html").read_text(encoding="utf-8"))
-    wanted = {
-        "docs/alex-charbonneau-resume.html",
-        "https://www.linkedin.com/in/alexandre-c-297ba349/",
-        "https://github.com/alexandrec90",
-    }
-    assert wanted <= set(links)
-    for href in wanted:
-        assert links[href].get("target") == "_blank", href
-        assert "noopener" in (links[href].get("rel") or ""), href
