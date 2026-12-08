@@ -1,10 +1,9 @@
 /*
  * Psychedelic toon layer: a wallpaper in three depth layers (far, mid, near)
- * that shift with the pointer for parallax. Stars and dots drift across it;
- * eyes, no two alike, stay put and watch the pointer; now and then something
- * crosses the screen (a pop-tart cat, a UFO, a snake...). Also the jittery
- * cartoon cursor, tap-to-open for portals on touch screens, and no selecting
- * or dragging anything.
+ * that shift with the pointer for parallax. Stars, dots and snakes drift across
+ * it; eyes, melting smileys, flowers, swaying mushrooms and skulls sprouting
+ * mushrooms and flowers stay put and watch the pointer. Also the jittery
+ * cartoon cursor, and tap-to-open for portals on touch screens.
  *
  * Everything here is decoration. Without this script the page still works; the
  * native cursor is only hidden once the custom one exists.
@@ -69,6 +68,16 @@
   // A negative animation delay on the 1/12 s grid, so CSS steps land on the twos.
   const gridDelay = (r, periodS) => `animation-delay:${(-Math.floor(r() * periodS * FPS) / FPS).toFixed(3)}s`;
 
+  function weighted(r, table) {
+    const total = table.reduce((sum, [, w]) => sum + w, 0);
+    let roll = r() * total;
+    for (const [name, w] of table) {
+      roll -= w;
+      if (roll < 0) return name;
+    }
+    return table[0][0];
+  }
+
   function sparklePath(s) {
     const k = f(s * 0.16);
     return `M0,${-s} Q${k},${-k} ${s},0 Q${k},${k} 0,${s} Q${-k},${k} ${-s},0 Q${-k},${-k} 0,${-s}Z`;
@@ -86,202 +95,287 @@
     return d;
   }
 
+  // Shapes drawn once as a fat ink silhouette and again filled on top, so the
+  // overlapping parts merge into one inked outline: the cel look.
+  function inked(shapes, fill, weight) {
+    return (
+      `<g fill="${C.ink}" stroke="${C.ink}" stroke-width="${weight}" stroke-linejoin="round">${shapes}</g>` +
+      `<g fill="${fill}">${shapes}</g>`
+    );
+  }
+
+  // A thick ink line with a coloured core: stems.
+  function tube(d, color, outer, inner) {
+    const cap = 'fill="none" stroke-linecap="round" stroke-linejoin="round"';
+    return (
+      `<path d="${d}" ${cap} stroke="${C.ink}" stroke-width="${outer}"/>` +
+      `<path d="${d}" ${cap} stroke="${color}" stroke-width="${inner}"/>`
+    );
+  }
+
   // =========================================================================
-  // The fixed motifs: eyes, one SVG in the mid layer, changed only on the
-  // twos. Each is drawn around (0,0) in a ~150 unit box. A `.tracker` sits at
-  // its eye's centre and looks at the pointer by moving its `.pupil`.
-  //
-  // No two eyes alike: each rolls its own shape, white, iris, pupil, veins,
-  // lashes, lids, mood (wide awake, sleepy, twitchy) and how hard it jitters.
+  // The fixed motifs: one SVG in the mid layer, changed only on the twos.
+  // Each is drawn around (0,0) in a ~150 unit box. A `.tracker` sits at its
+  // motif's origin and looks at the pointer by moving its `.pupil`.
   // =========================================================================
 
   let clipId = 0;
 
-  const IRIS_COLORS = [C.yellow, C.blue, C.green, C.purple, C.pink, C.orange, C.red];
-  const LID_COLORS = [C.red, C.purple, C.blue, C.green, C.orange, C.pink, "#c8a27a"];
-  const SCLERA = [
-    [C.white, 6],
-    ["#fff6b0", 1], // jaundiced
-    ["#ffd6e4", 1], // pink and sore
-    ["#d8f5ff", 1], // icy
-  ];
-
-  function weighted(r, table) {
-    const total = table.reduce((sum, [, w]) => sum + w, 0);
-    let roll = r() * total;
-    for (const [name, w] of table) {
-      roll -= w;
-      if (roll < 0) return name;
-    }
-    return table[0][0];
-  }
-
-  // A point and its outward normal on the quadratic edge from (-w,0) through
-  // control (0,cy) to (w,0), at t in [0, 1].
-  function edgeAt(w, cy, t) {
-    const x = -w * (1 - t) * (1 - t) + w * t * t;
-    const y = 2 * (1 - t) * t * cy;
-    const dx = 2 * w * (1 - t) + 2 * w * t;
-    const dy = 2 * cy * (1 - 2 * t);
-    const n = (Math.hypot(dx, dy) || 1) / (Math.sign(cy) || -1); // top edge (cy < 0) points up, bottom down
-    return { x, y, nx: -dy / n, ny: dx / n };
-  }
-
-  // Lashes fanning out of one edge. `curl` bends them, `len` is their length.
-  function lashes(w, cy, count, len, curl, weight) {
-    let d = "";
-    for (let i = 0; i < count; i++) {
-      const t = 0.14 + (0.72 * i) / Math.max(1, count - 1);
-      const p = edgeAt(w, cy, t);
-      // Lean outwards from the middle, the way lashes splay.
-      const lean = (t - 0.5) * 0.9;
-      const ex = p.x + (p.nx + lean) * len;
-      const ey = p.y + p.ny * len;
-      const cx = p.x + p.nx * len * 0.6 - p.ny * curl * (t < 0.5 ? -1 : 1);
-      const cyc = p.y + p.ny * len * 0.6;
-      d += `M${f(p.x)},${f(p.y)} Q${f(cx)},${f(cyc)} ${f(ex)},${f(ey)} `;
-    }
-    return `<path d="${d}" fill="none" stroke="${C.ink}" stroke-width="${weight}" stroke-linecap="round"/>`;
-  }
-
-  // Bloodshot: wiggly red lines creeping in from the corners.
-  function veins(r, w, count) {
-    let d = "";
-    for (let i = 0; i < count; i++) {
-      const side = i % 2 ? 1 : -1;
-      let x = side * (w - 4);
-      let y = (r() - 0.5) * 16;
-      d += `M${f(x)},${f(y)}`;
-      const steps = 3 + Math.floor(r() * 3);
-      for (let j = 0; j < steps; j++) {
-        x -= side * (6 + r() * 8);
-        y += (r() - 0.5) * 14;
-        d += ` L${f(x)},${f(y)}`;
-      }
-    }
-    return `<path d="${d}" fill="none" stroke="${C.red}" stroke-width="${f(1.6 + r())}" stroke-linecap="round" stroke-linejoin="round"/>`;
-  }
-
-  // What sits in the middle of the iris.
-  const PUPILS = {
-    round: (r) => `<circle r="${f(10 + r() * 6)}" fill="${C.ink}"/><circle cx="-5" cy="-6" r="3.5" fill="#fff"/>`,
-    pinprick: () => `<circle r="4" fill="${C.ink}"/><circle cx="-6" cy="-7" r="2.5" fill="#fff"/>`,
-    dilated: () => `<circle class="core throb" r="20" fill="${C.ink}"/><circle cx="-8" cy="-9" r="4" fill="#fff"/>`,
-    slit: () => `<ellipse rx="${f(3.5)}" ry="22" fill="${C.ink}"/>`,
-    star: (r, iris) => `<path d="${sparklePath(15)}" fill="${C.ink}"/><circle r="3" fill="${iris === C.yellow ? C.purple : C.yellow}"/>`,
-    spiral: (r) =>
-      `<g class="${r() < 0.5 ? "spiral" : "spiral spiral-back"}"><path d="${spiralPath(0, 0, 22, 2.5)}" fill="none" stroke="${C.ink}" stroke-width="3.6" stroke-linecap="round"/></g>`,
-    target: () => `<circle r="19" fill="${C.ink}"/><circle r="13" fill="${C.white}"/><circle r="7" fill="${C.ink}"/>`,
-    heart: () => `<path d="M0,10 C-16,-2 -12,-16 0,-8 C12,-16 16,-2 0,10Z" fill="${C.ink}"/>`,
-    cross: () => `<path d="M-12,-3 H-3 V-12 H3 V-3 H12 V3 H3 V12 H-3 V3 H-12Z" fill="${C.ink}"/>`,
-  };
-  const PUPIL_KINDS = [
-    ["round", 5],
-    ["pinprick", 2],
-    ["dilated", 2],
-    ["slit", 3],
-    ["star", 2],
-    ["spiral", 3],
-    ["target", 2],
-    ["heart", 1],
-    ["cross", 1],
-  ];
-
-  // An iris: a solid disc, or one with a ring, rays or a swirl through it.
-  function iris(r, color, rad) {
-    const other = pick(r, IRIS_COLORS.filter((c) => c !== color));
-    const style = weighted(r, [
-      ["plain", 3],
-      ["ring", 2],
-      ["rays", 2],
-      ["swirl", 2],
-    ]);
-    let inner = "";
-    if (style === "ring") inner = `<circle r="${f(rad * 0.72)}" fill="none" stroke="${other}" stroke-width="5"/>`;
-    if (style === "rays") {
-      let d = "";
-      for (let i = 0; i < 12; i++) {
-        const a = (i * Math.PI) / 6;
-        d += `M${f(Math.cos(a) * rad * 0.45)},${f(Math.sin(a) * rad * 0.45)} L${f(Math.cos(a) * rad * 0.9)},${f(Math.sin(a) * rad * 0.9)} `;
-      }
-      inner = `<path d="${d}" stroke="${other}" stroke-width="2.6" stroke-linecap="round"/>`;
-    }
-    if (style === "swirl") {
-      inner = `<g class="${r() < 0.5 ? "spiral" : "spiral spiral-back"}"><path d="${spiralPath(0, 0, rad * 0.95, 1.6)}" fill="none" stroke="${other}" stroke-width="4" stroke-linecap="round"/></g>`;
-    }
-    return `<circle r="${f(rad)}" fill="${color}" stroke="${C.ink}" stroke-width="5"/>` + inner;
-  }
-
   const motifs = {
-    eye(r) {
+    eye() {
       const id = `psych-eye-${clipId++}`;
-      const round = r() < 0.18;
-      const w = round ? 56 : 72;
-      const h = round ? 112 : 38 + r() * 34; // control height: the lens is half as tall
-      const lens = round ? "M-56,0 A56,56 0 1 1 56,0 A56,56 0 1 1 -56,0Z" : `M-${w},0 Q0,${f(-h)} ${w},0 Q0,${f(h)} -${w},0Z`;
-      const half = round ? 56 : h / 2;
-
-      const mood = weighted(r, [
-        ["normal", 5],
-        ["sleepy", 3],
-        ["wide", 2],
-        ["twitchy", 2],
-      ]);
-      const lidColor = pick(r, LID_COLORS);
-      const rest = { normal: 0.15 + r() * 0.2, sleepy: 0.5 + r() * 0.15, wide: 0, twitchy: 0.05 + r() * 0.15 }[mood];
-      const lowRest = mood === "sleepy" ? 0.12 + r() * 0.1 : r() < 0.4 ? 0.1 + r() * 0.12 : 0;
-
-      const irisColor = pick(r, IRIS_COLORS);
-      const irisR = Math.min(half * 0.95, 22 + r() * 12);
-      const pupilKind = weighted(r, PUPIL_KINDS);
-      const pupil = PUPILS[pupilKind](r, irisColor);
-      const pupilScale = (irisR / 30).toFixed(2);
-
-      // Where the lids cover, as rects scaled from their own edge by CSS.
-      const top = `y="${f(-half - 4)}" width="${w * 2 + 16}" height="${f(half * 2 + 8)}" x="${-w - 8}"`;
-      const lids =
-        `<rect class="lid" style="--rest:${rest.toFixed(2)}" ${top} fill="${lidColor}"/>` +
-        (lowRest ? `<rect class="lid lid-low" style="--rest:${lowRest.toFixed(2)}" ${top} fill="${lidColor}"/>` : "") +
-        `<rect class="lid-shut" ${top} fill="${lidColor}"/>`;
-
-      const lashKind = round ? "none" : weighted(r, [
-        ["none", 3],
-        ["top", 3],
-        ["both", 2],
-        ["long", 2],
-      ]);
-      let lashSvg = "";
-      if (lashKind !== "none") {
-        const long = lashKind === "long";
-        lashSvg += lashes(w, -h, long ? 5 : 6 + Math.floor(r() * 3), long ? 30 : 13, long ? 10 : 3, long ? 4.5 : 3.5);
-        if (lashKind === "both") lashSvg += lashes(w, h, 5, 8, 2, 3);
-      }
-      const sclera = weighted(r, SCLERA);
-      const bloodshot = mood === "sleepy" || r() < 0.3 ? veins(r, w, 3 + Math.floor(r() * 5)) : "";
-      const classes = ["tracker", mood, mood === "sleepy" && r() < 0.7 ? "dozing" : ""].join(" ");
-      const dart = mood === "twitchy" ? 6 : 0;
-
+      const lens = "M-72,0 Q0,-62 72,0 Q0,62 -72,0Z";
       return (
-        `<g class="${classes}" data-mx="${f(w * 0.4)}" data-my="${f(half * 0.4)}" data-reach="220" data-dart="${dart}" data-droop="${mood === "sleepy" ? 1 : 0}">` +
+        `<g class="tracker" data-mx="30" data-my="13" data-reach="220">` +
         `<clipPath id="${id}"><path d="${lens}"/></clipPath>` +
-        `<path d="${lens}" fill="${sclera}"/>` +
+        `<path d="${lens}" fill="${C.white}"/>` +
         `<g clip-path="url(#${id})">` +
-        bloodshot +
-        `<g class="pupil">${iris(r, irisColor, irisR)}<g transform="scale(${pupilScale})">${pupil}</g></g>` +
-        lids +
+        `<g class="pupil"><circle r="27" fill="${C.yellow}" stroke="${C.ink}" stroke-width="5"/>` +
+        `<circle r="13" fill="${C.ink}"/><path d="${sparklePath(8)}" fill="${C.purple}"/></g>` +
+        `<rect class="lid" x="-80" y="-40" width="160" height="80" fill="${C.red}"/>` +
         `</g>` +
-        lashSvg +
         `<path d="${lens}" fill="none" stroke="${C.ink}" stroke-width="6" stroke-linejoin="round"/>` +
         `</g>`
       );
     },
+
+    // Shape and drips are rebuilt every frame by meltFrame().
+    smiley(r) {
+      const drips = [24, -4, -30].map((x) => ({
+        x,
+        hw: 8 + r() * 2,
+        base: 30 + r() * 8,
+        max: 70 + r() * 30,
+        period: 3.5 + r() * 2.5,
+        off: r() * 6,
+      }));
+      const data = JSON.stringify({ drips, sagPeriod: 7 + r() * 5, sagOff: r() * 12 });
+      let drops = "";
+      for (let i = 0; i < drips.length; i++) {
+        drops += `<path class="m-drop" d="${DROP}" fill="${C.yellow}" stroke="${C.ink}" stroke-width="4" stroke-linejoin="round" opacity="0"/>`;
+      }
+      return (
+        `<g class="melt" data-melt='${data}'>` +
+        drops +
+        `<path class="m-shape" fill="${C.ink}" stroke="${C.ink}" stroke-width="11" stroke-linejoin="round"/>` +
+        `<path class="m-shape" fill="${C.yellow}"/>` +
+        `<path class="m-shine" d="M-34,-26 Q-26,-42 -8,-46" fill="none" stroke="#fff" stroke-opacity="0.7" stroke-width="6" stroke-linecap="round"/>` +
+        `<g class="tracker" data-mx="9" data-my="7" data-reach="260"><g class="pupil"><g class="blinker">` +
+        `<ellipse class="m-eye" cx="-19" cy="-14" rx="6.5" ry="12" fill="${C.ink}"/>` +
+        `<ellipse class="m-eye" cx="19" cy="-14" rx="6.5" ry="12" fill="${C.ink}"/>` +
+        `</g></g></g>` +
+        `<path class="m-smile" fill="none" stroke="${C.ink}" stroke-width="6" stroke-linecap="round"/>` +
+        `</g>`
+      );
+    },
+
+    flower(r) {
+      let petals = "";
+      for (let i = 0; i < 8; i++) {
+        petals += `<ellipse cy="-42" rx="17" ry="27" transform="rotate(${i * 45})"/>`;
+      }
+      // Hypnotised: a spiral in each eye, the two turning opposite ways.
+      const eye = (cx, cls) =>
+        `<circle cx="${cx}" cy="-5" r="9.5" fill="${C.white}" stroke="${C.ink}" stroke-width="3"/>` +
+        `<g class="${cls}"><path d="${spiralPath(cx, -5, 7.5)}" fill="none" stroke="${C.blue}" stroke-width="2.4" stroke-linecap="round"/></g>`;
+      return (
+        `<g class="spin">${inked(petals, pick(r, [C.green, C.blue, C.purple, C.pink]), 10)}</g>` +
+        `<circle r="27" fill="${C.orange}" stroke="${C.ink}" stroke-width="5"/>` +
+        eye(-10, "spiral") +
+        eye(10, "spiral spiral-back") +
+        `<path d="M-11,9 Q0,20 11,9" fill="${C.red}" stroke="${C.ink}" stroke-width="3.5" stroke-linejoin="round"/>`
+      );
+    },
+
+    // A clump of thin, tall mushrooms whose stems undulate like snakes; the
+    // stems and caps are placed every frame by stalkFrame().
+    mushroom(r) {
+      const n = 2 + Math.floor(r() * 2);
+      let stalks = "";
+      for (let i = 0; i < n; i++) {
+        const data = {
+          x: (i - (n - 1) / 2) * 24 + (r() - 0.5) * 8,
+          h: 90 + r() * 55,
+          amp: 7 + r() * 7,
+          phase: r() * 6.28,
+          speed: 0.35 + r() * 0.35,
+          lean: (r() - 0.5) * 0.5,
+        };
+        const cap = pick(r, [C.red, C.purple, C.blue, C.orange]);
+        const width = (0.7 + r() * 0.45).toFixed(2);
+        stalks +=
+          `<g class="stalk" data-stalk='${JSON.stringify(data)}'>` +
+          `<path class="st-path" fill="none" stroke="${C.ink}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>` +
+          `<path class="st-path" fill="none" stroke="${C.white}" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>` +
+          `<g class="st-cap"><g transform="scale(${width} 1)">` +
+          `<path d="M-26,4 Q-28,-20 -8,-34 Q0,-46 8,-34 Q28,-20 26,4 Q0,-6 -26,4Z" fill="${cap}" stroke="${C.ink}" stroke-width="4" stroke-linejoin="round"/>` +
+          `<circle cx="-11" cy="-14" r="4.5" fill="${C.white}"/><circle cx="7" cy="-24" r="3.5" fill="${C.white}"/><circle cx="14" cy="-8" r="3" fill="${C.white}"/>` +
+          `</g></g>` +
+          `</g>`;
+      }
+      return stalks + `<path d="M-62,66 Q-30,48 0,52 Q30,48 62,66Z" fill="${C.green}" stroke="${C.ink}" stroke-width="5" stroke-linejoin="round"/>`;
+    },
+
+    // A skull with a mushroom growing out of one eye socket and a flower out of
+    // the other, both swaying from the socket.
+    skull(r) {
+      const bone = pick(r, [C.white, C.purple]);
+      const head =
+        '<path d="M-54,6 C-62,-66 62,-66 54,6 C54,18 44,24 40,28 L-40,28 C-44,24 -54,18 -54,6Z"/>' +
+        '<rect x="-32" y="18" width="64" height="32" rx="9"/>';
+      let petals = "";
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI) / 3;
+        petals += `<circle cx="${f(28 + Math.cos(a) * 10)}" cy="${f(-70 + Math.sin(a) * 10)}" r="8"/>`;
+      }
+      const mushroom =
+        `<g class="sprout" style="${gridDelay(r, 2)}">` +
+        tube("M-22,-4 Q-34,-34 -26,-58", C.white, 11, 5) +
+        `<path d="M-46,-54 Q-44,-84 -26,-88 Q-8,-84 -6,-54 Q-26,-62 -46,-54Z" fill="${C.red}" stroke="${C.ink}" stroke-width="4" stroke-linejoin="round"/>` +
+        `<circle cx="-33" cy="-70" r="4.5" fill="${C.white}"/><circle cx="-19" cy="-77" r="3.5" fill="${C.white}"/>` +
+        `</g>`;
+      const flower =
+        `<g class="sprout" style="${gridDelay(r, 2)}">` +
+        tube("M22,-4 Q36,-34 28,-64", C.green, 10, 5) +
+        `<ellipse cx="38" cy="-34" rx="9" ry="4.5" transform="rotate(-30 38 -34)" fill="${C.green}" stroke="${C.ink}" stroke-width="3"/>` +
+        inked(petals, pick(r, [C.pink, C.yellow, C.blue]), 6) +
+        `<circle cx="28" cy="-70" r="6.5" fill="${C.orange}" stroke="${C.ink}" stroke-width="3"/>` +
+        `</g>`;
+      return (
+        inked(head, bone, 10) +
+        `<ellipse cx="-22" cy="-4" rx="14" ry="16" fill="${C.ink}"/><ellipse cx="22" cy="-4" rx="14" ry="16" fill="${C.ink}"/>` +
+        `<path d="M0,14 L-7,25 L7,25Z" fill="${C.ink}"/>` +
+        `<path d="M-16,30 V48 M0,30 V48 M16,30 V48" stroke="${C.ink}" stroke-width="4" stroke-linecap="round"/>` +
+        mushroom +
+        flower
+      );
+    },
   };
 
-  // How far an eye may tilt.
-  const TILT = 24;
+  const ANCHORED = [
+    ["eye", 2],
+    ["smiley", 3],
+    ["flower", 2],
+    ["mushroom", 3],
+    ["skull", 3],
+  ];
+  // How far each kind may tilt. Smileys stay nearly upright so they drip down.
+  const TILT = { eye: 20, smiley: 12, flower: 50, mushroom: 16, skull: 24 };
+
+  // --- melting smileys -------------------------------------------------------
+
+  const R = 56;
+  const DROP = "M0,-20 C5,-11 9,-4 9,1 A9,9 0 0 1 -9,1 C-9,-4 -5,-11 0,-20Z";
+
+  // How far one drip hangs and how it is shaped at time t. It sags slowly,
+  // its neck pinches and its bulb swells, then the bulb lets go as a drop and
+  // the drip springs back with a wobble.
+  const RELEASE = 0.82;
+  function dripState(d, t) {
+    const c = (((t + d.off) % d.period) + d.period) % d.period / d.period;
+    if (c < RELEASE) {
+      const k = c / RELEASE;
+      const grow = k * k * (3 - 2 * k) * 0.35 + Math.pow(k, 3) * 0.65;
+      return { len: d.base + (d.max - d.base) * grow, neck: 0.75 - 0.55 * k, bulb: 1.1 + 0.45 * k, fall: -1 };
+    }
+    const k = (c - RELEASE) / (1 - RELEASE);
+    const back = Math.pow(1 - k, 3) + Math.sin(k * Math.PI * 3) * 0.12 * (1 - k);
+    return { len: d.base + (d.max - d.base) * 0.25 * back, neck: 0.75, bulb: 1.1, fall: k * (1 - RELEASE) * d.period };
+  }
+
+  const lowerY = (x, sag) => Math.sqrt(Math.max(0, R * R - x * x)) * (1 + sag);
+
+  // The face's outline: a slightly jelly-wobbling top, a sagging bottom, and a
+  // liquid drip (pinched neck, round bulb) hanging from it at each drip's x.
+  function meltPath(drips, states, sag, t) {
+    const N = 28;
+    let d = `M${R},0`;
+    let lastX = R;
+    let di = 0;
+    for (let i = 1; i <= N; i++) {
+      const x = R * Math.cos((i * Math.PI) / N);
+      while (di < drips.length && x <= drips[di].x + drips[di].hw) {
+        const dr = drips[di];
+        const st = states[di];
+        const xr = dr.x + dr.hw;
+        const xl = dr.x - dr.hw;
+        const yr = lowerY(xr, sag);
+        const yl = lowerY(xl, sag);
+        const b = dr.hw * st.bulb;
+        const tip = Math.max(yr, yl) + st.len;
+        const cy = tip - b;
+        const nk = dr.hw * st.neck;
+        d +=
+          ` L${f(xr)},${f(yr)}` +
+          ` C${f(dr.x + dr.hw * 0.9)},${f(yr + st.len * 0.3)} ${f(dr.x + nk)},${f(cy - b * 1.4)} ${f(dr.x + b)},${f(cy)}` +
+          ` A${f(b)},${f(b)} 0 0 1 ${f(dr.x - b)},${f(cy)}` +
+          ` C${f(dr.x - nk)},${f(cy - b * 1.4)} ${f(dr.x - dr.hw * 0.9)},${f(yl + st.len * 0.3)} ${f(xl)},${f(yl)}`;
+        lastX = xl;
+        di++;
+      }
+      if (x < lastX) d += ` L${f(x)},${f(lowerY(x, sag))}`;
+    }
+    for (let i = 1; i < N; i++) {
+      const th = Math.PI + (i * Math.PI) / N;
+      const wob = R * (1 + 0.025 * Math.sin(th * 3 + t * 2.2));
+      d += ` L${f(wob * Math.cos(th))},${f(wob * Math.sin(th))}`;
+    }
+    return d + "Z";
+  }
+
+  function meltFrame(m, t) {
+    const sag = 0.18 + 0.14 * (0.5 - 0.5 * Math.cos(((t + m.sagOff) / m.sagPeriod) * Math.PI * 2));
+    const states = m.drips.map((d) => dripState(d, t));
+    const d = meltPath(m.drips, states, sag, t);
+    for (const el of m.shapes) el.setAttribute("d", d);
+    // The face slides down as it melts.
+    const droop = (sag - 0.18) * 30;
+    for (const eye of m.eyes) {
+      eye.setAttribute("cy", f(-14 + droop * 0.6));
+      eye.setAttribute("ry", f(12 + droop * 0.5));
+    }
+    m.smile.setAttribute(
+      "d",
+      `M-32,${f(8 + droop * 0.5)} Q-12,${f(38 + droop)} 4,${f(30 + droop)} Q20,${f(24 + droop)} 32,${f(8 + droop * 1.2)}`,
+    );
+    m.drips.forEach((dr, i) => {
+      const st = states[i];
+      const drop = m.drops[i];
+      if (st.fall < 0) {
+        drop.setAttribute("opacity", "0");
+        return;
+      }
+      // Released from where the bulb hung at its fullest, then falling faster.
+      const yStart = Math.max(lowerY(dr.x + dr.hw, sag), lowerY(dr.x - dr.hw, sag)) + dr.max - dr.hw * 1.55;
+      const fallen = 380 * st.fall * st.fall + 20 * st.fall;
+      const stretch = 1 + Math.min(0.6, st.fall * 0.9);
+      const size = (dr.hw * 1.55) / 9; // DROP's bulb has radius 9; match the bulb that let go
+      drop.setAttribute("transform", `translate(${f(dr.x)} ${f(yStart + fallen)}) scale(${size.toFixed(2)} ${(size * stretch).toFixed(2)})`);
+      drop.setAttribute("opacity", fallen > 110 ? "0" : "1");
+    });
+  }
+
+  // --- undulating mushrooms --------------------------------------------------
+
+  const STALK_POINTS = 14;
+  function stalkFrame(s, t) {
+    const pts = [];
+    for (let i = 0; i <= STALK_POINTS; i++) {
+      const u = i / STALK_POINTS;
+      // The wave climbs the stem, base still, top swinging, like a snake on end.
+      const wave = s.amp * u * Math.sin(u * Math.PI * 2.2 - t * s.speed * Math.PI * 2 + s.phase);
+      pts.push([f(s.x + s.lean * s.h * u + wave), f(60 - s.h * u)]);
+    }
+    const d = "M" + pts.map((p) => p.join(",")).join(" L");
+    for (const el of s.paths) el.setAttribute("d", d);
+    const [hx, hy] = pts[STALK_POINTS];
+    const [px, py] = pts[STALK_POINTS - 1];
+    const angle = (Math.atan2(hy - py, hx - px) * 180) / Math.PI + 90;
+    s.cap.setAttribute("transform", `translate(${hx},${hy}) rotate(${f(angle)})`);
+  }
 
   // =========================================================================
-  // The drifters: dots and stars, drawn on a canvas per layer.
+  // The drifters: dots, stars and snakes, drawn on a canvas per layer.
   // =========================================================================
 
   const SPARKLE = typeof Path2D === "function" ? new Path2D(sparklePath(38)) : null;
@@ -318,8 +412,7 @@
     [C.blue, C.pink],
   ];
 
-  // A striped snake slithering along, facing +x; its eye watches the pointer.
-  function drawSnake(ctx, sn, t, tick, look) {
+  function drawSnake(ctx, dpr, sn, t, tick, layerOrigin) {
     const pts = [];
     for (let i = 0; i <= SNAKE_POINTS; i++) {
       const u = i / SNAKE_POINTS;
@@ -327,6 +420,9 @@
       // The wave runs from head to tail, the way a snake pushes itself along.
       pts.push([-SNAKE_LEN / 2 + SNAKE_LEN * u, amp * Math.sin(u * Math.PI * 2.4 + t * sn.speed * Math.PI * 2 + sn.phase)]);
     }
+    const y = sn.y + Math.sin(t * 0.6 + sn.phase) * sn.wave;
+    const wobble = hash(tick * 3 + sn.seed) * 0.03;
+    aim(ctx, dpr, sn.x, y, sn.rot + wobble, sn.dir * sn.s, sn.s);
 
     const body = new Path2D();
     body.moveTo(pts[0][0], pts[0][1]);
@@ -379,10 +475,10 @@
     ctx.fill();
     ctx.lineWidth = 3;
     ctx.stroke();
-    const [lx, ly] = look(3.5, 200);
+    const [lx, ly] = pointerOffset(ctx, dpr, layerOrigin, 3.5, 200);
     ctx.fillStyle = C.ink;
     ctx.beginPath();
-    if ((tick + sn.off) % 40 < 2) ctx.ellipse(lx, ly, 4.5, 1.2, 0, 0, Math.PI * 2);
+    if (sn.blinkUntil > tick) ctx.ellipse(lx, ly, 4.5, 1.2, 0, 0, Math.PI * 2);
     else ctx.arc(lx, ly, 4, 0, Math.PI * 2);
     ctx.fill();
   }
@@ -393,17 +489,6 @@
   // =========================================================================
 
   const RAINBOW = [C.red, C.orange, C.yellow, C.green, C.blue, C.purple];
-  const CAT_GREY = "#a3a3ad";
-  const POPTART_SPRINKLES = [
-    [-28, -10, 0.4, C.red],
-    [-18, -2, -0.8, C.purple],
-    [-26, 8, 1.2, C.red],
-    [-10, -11, 1.4, C.blue],
-    [-12, 8, 0.2, C.red],
-    [-2, -4, -0.3, C.purple],
-    [2, 9, 0.9, C.blue],
-    [-20, -12, 2.1, C.red],
-  ];
 
   function ell(cx, cy, rx, ry) {
     const p = new Path2D();
@@ -445,7 +530,7 @@
       fl.trail.unshift({ x: fl.x, y });
       if (fl.trail.length > 30) fl.trail.pop();
     }
-    const pts = [{ x: fl.x - fl.dir * 34 * fl.s, y }, ...fl.trail];
+    const pts = [{ x: fl.x - fl.dir * 24 * fl.s, y }, ...fl.trail];
     const band = 7 * fl.s;
     const stroke = (dy) => {
       ctx.beginPath();
@@ -470,53 +555,26 @@
   }
 
   const FLYERS = {
-    // A grey cat whose body is a toaster pastry (crust, pink frosting,
-    // sprinkles), flying on a rainbow, stubby legs paddling, tail wagging.
+    // An orange tabby flying on a rainbow, paws paddling.
     cat(ctx, fl, tick, look) {
       const paddle = tick % 2 ? 3 : -3;
-      const wag = tick % 4 < 2 ? 0 : 6;
-      line(ctx, `M-38,4 Q-50,${-2 + wag} -58,${-8 + wag}`, C.ink, 11);
-      line(ctx, `M-38,4 Q-50,${-2 + wag} -58,${-8 + wag}`, CAT_GREY, 6);
-      [-32, -20, 4, 16].forEach((x, i) => blob(ctx, ell(x + (i % 2 ? paddle : -paddle), 20, 5, 6), CAT_GREY, 3));
-
-      const crust = new Path2D();
-      crust.roundRect(-40, -22, 54, 42, 7);
-      blob(ctx, crust, "#f5c27a", 4);
-      const frosting = new Path2D();
-      frosting.roundRect(-35, -17, 44, 32, 9);
-      blob(ctx, frosting, "#ff9ce0", 2);
-      // Sprinkles: little dashes, same every frame so they read as sugar, not noise.
-      for (const [x, y, a, c] of POPTART_SPRINKLES) {
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.rotate(a);
-        line(ctx, "M-2.5,0 H2.5", c, 2.6);
-        ctx.restore();
-      }
-
-      blob(ctx, new Path2D("M10,-14 L13,-32 L24,-20Z"), CAT_GREY, 3);
-      blob(ctx, new Path2D("M30,-20 L41,-32 L42,-12Z"), CAT_GREY, 3);
-      ctx.fillStyle = C.pink;
-      ctx.fill(new Path2D("M14,-17 L15,-27 L20,-19Z"));
-      ctx.fill(new Path2D("M33,-19 L39,-27 L39,-15Z"));
-      blob(ctx, ell(26, 0, 19, 16), CAT_GREY);
-      const [lx, ly] = look(1.4, 300);
-      for (const ex of [19, 33]) {
+      line(ctx, "M-30,-2 Q-48,-8 -46,-26", C.ink, 10);
+      line(ctx, "M-30,-2 Q-48,-8 -46,-26", C.orange, 5);
+      [-22, -10, 4, 16].forEach((x, i) => blob(ctx, ell(x + (i % 2 ? paddle : -paddle), 15, 4.5, 6.5), C.orange, 3));
+      blob(ctx, ell(-4, 0, 30, 16), C.orange);
+      line(ctx, "M-18,-14 Q-14,-6 -18,2 M-6,-15 Q-2,-6 -6,3 M6,-14 Q10,-6 6,2", "#c8641a", 3);
+      blob(ctx, new Path2D("M17,-17 L21,-37 L31,-22Z"), C.orange, 3);
+      blob(ctx, new Path2D("M31,-22 L42,-37 L44,-15Z"), C.orange, 3);
+      blob(ctx, ell(30, -6, 18, 17), C.orange);
+      const [lx, ly] = look(1.6, 300);
+      for (const ex of [25, 36]) {
+        blob(ctx, ell(ex, -10, 4.5, 5.5), C.white, 2);
         ctx.fillStyle = C.ink;
-        ctx.fill(ell(ex + lx, -3 + ly, 3.4, 3.8));
-        ctx.fillStyle = "#fff";
-        ctx.fill(ell(ex + lx - 1, -4.5 + ly, 1.3, 1.3));
+        ctx.fill(ell(ex + lx, -10 + ly, 2.2, 3));
       }
-      ctx.fillStyle = "rgba(255, 126, 182, 0.85)";
-      ctx.fill(ell(14, 5, 3.6, 2.4));
-      ctx.fill(ell(38, 5, 3.6, 2.4));
-      ctx.fillStyle = C.ink;
-      ctx.fill(ell(26, 2, 1.6, 1.2));
-      line(ctx, "M21,6 Q23.5,9 26,6 Q28.5,9 31,6", C.ink, 2);
-    },
-
-    snake(ctx, fl, tick, look, t) {
-      drawSnake(ctx, fl, t, tick, look);
+      blob(ctx, new Path2D("M29,-3 L33,-3 L31,0Z"), C.pink, 1.5);
+      line(ctx, "M23,1 Q31,9 39,1", C.ink, 2.5);
+      line(ctx, "M18,-2 H7 M18,2 L8,6 M43,-2 H54 M43,2 L53,6", C.ink, 1.8);
     },
 
     // A flying saucer with a one-eyed pilot, running lights, now and then a beam.
@@ -585,19 +643,15 @@
     },
   };
 
-  const FLYER_SPEED = { cat: 230, snake: 110, ufo: 170, cloud: 70, eyeball: 140 };
-  const FLYER_SIZE = { cat: 1.1, snake: 0.95, ufo: 1, cloud: 1.3, eyeball: 0.9 };
+  const FLYER_SPEED = { cat: 230, ufo: 170, cloud: 70, eyeball: 140 };
+  const FLYER_SIZE = { cat: 1, ufo: 1, cloud: 1.3, eyeball: 0.9 };
 
   function spawnFlyer() {
     const kinds = Object.keys(FLYERS);
     const kind = kinds[Math.floor(Math.random() * kinds.length)];
     const dir = Math.random() < 0.5 ? 1 : -1;
     const s = bg.unit * FLYER_SIZE[kind];
-    const [body, stripe] = SNAKE_PALETTES[Math.floor(Math.random() * SNAKE_PALETTES.length)];
     bg.flyers.push({
-      body,
-      stripe,
-      speed: 0.6 + Math.random() * 0.4,
       kind,
       dir,
       s,
@@ -617,7 +671,7 @@
     aim(ctx, dpr, fl.x, y, Math.sin(t * 3 + fl.phase) * 0.06, fl.dir * fl.s, fl.s);
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
-    FLYERS[fl.kind](ctx, fl, tick, (max, reach) => pointerOffset(ctx, dpr, origin, max, reach), t);
+    FLYERS[fl.kind](ctx, fl, tick, (max, reach) => pointerOffset(ctx, dpr, origin, max, reach));
   }
 
   // =========================================================================
@@ -632,15 +686,16 @@
     layers: {}, // name -> { el, canvas, ctx, shift: {x, y} }
     dots: { far: [], mid: [], near: [] },
     stars: { far: [], mid: [], near: [] },
+    snakes: [],
     flyers: [],
     unit: 1,
     trackers: [],
+    melts: [],
+    stalks: [],
   };
 
-  // How hard an eye shakes: most a little, some a lot, a sleepy few lazily.
   function jit(r, inner) {
-    const how = inner.includes("sleepy") ? "jit jit-lazy" : r() < 0.25 ? "jit jit-hard" : "jit";
-    return `<g class="${how}" style="${gridDelay(r, 8 / FPS)}">${inner}</g>`;
+    return `<g class="jit" style="${gridDelay(r, 8 / FPS)}">${inner}</g>`;
   }
 
   function place(x, y, rot, s) {
@@ -683,7 +738,7 @@
     const dpr = Math.min(devicePixelRatio || 1, 2);
     const r = rng(1991);
     clipId = 0;
-    Object.assign(bg, { w, h, dpr, unit, flyers: [] });
+    Object.assign(bg, { w, h, dpr, unit, snakes: [], flyers: [] });
     bg.dots = { far: [], mid: [], near: [] };
     bg.stars = { far: [], mid: [], near: [] };
 
@@ -710,8 +765,30 @@
       starScale: [0.55 * unit, 0.9 * unit],
       dotSize: [6, 10],
     });
-    // The eyes on a loose staggered grid, some cells left empty so they
-    // watch from a starfield rather than tile the screen.
+    const snakeCount = Math.max(2, Math.round(sw / 420));
+    for (let i = 0; i < snakeCount; i++) {
+      const dir = r() < 0.5 ? 1 : -1;
+      const s = unit * (0.8 + r() * 0.35);
+      const [body, stripe] = pick(r, SNAKE_PALETTES);
+      bg.snakes.push({
+        x: r() * w,
+        y: (0.08 + r() * 0.84) * h,
+        vx: dir * (45 + r() * 35) * s,
+        dir,
+        s,
+        rot: (r() - 0.5) * 0.28,
+        wave: 24 * s,
+        phase: r() * 6.28,
+        speed: 0.6 + r() * 0.4,
+        body,
+        stripe,
+        off: Math.floor(r() * 26),
+        seed: r() * 1000,
+        blinkUntil: 0,
+      });
+    }
+
+    // The fixed motifs on a loose staggered grid.
     const cell = (sw < 640 ? 160 : 220) * unit;
     const rows = Math.ceil(h / (cell * 0.9)) + 1;
     const cols = Math.ceil(w / cell) + 1;
@@ -719,13 +796,13 @@
     let svg = "";
     for (let row = 0; row < rows; row++) {
       for (let col = 0; col < cols; col++) {
-        const x = (col + (row % 2) * 0.5) * cell + (r() - 0.5) * cell * 0.4;
-        const y = row * cell * 0.9 + (r() - 0.5) * cell * 0.4;
-        if (r() < 0.4) continue;
-        const s = (cell / 220) * (0.45 + r() * 0.55);
-        const rot = (r() - 0.5) * TILT;
+        const x = (col + (row % 2) * 0.5) * cell + (r() - 0.5) * cell * 0.3;
+        const y = row * cell * 0.9 + (r() - 0.5) * cell * 0.3;
+        const kind = weighted(r, ANCHORED);
+        const s = (cell / 220) * (0.6 + r() * 0.3);
+        const rot = (r() - 0.5) * TILT[kind];
         placements.push({ x, y, rot: (rot * Math.PI) / 180, s });
-        svg += `<g class="motif" data-i="${placements.length - 1}" transform="${place(x, y, rot, s)}">${jit(r, motifs.eye(r))}</g>`;
+        svg += `<g class="motif" data-i="${placements.length - 1}" transform="${place(x, y, rot, s)}">${jit(r, motifs[kind](r))}</g>`;
       }
     }
 
@@ -758,12 +835,22 @@
       mx: Number(el.getAttribute("data-mx")),
       my: Number(el.getAttribute("data-my")),
       reach: Number(el.getAttribute("data-reach")),
-      dart: Number(el.getAttribute("data-dart")),
-      droop: Number(el.getAttribute("data-droop")),
-      seed: Math.random() * 1000,
       blinkUntil: 0,
     }));
+    bg.melts = Array.from(root.querySelectorAll(".melt"), (el) => ({
+      ...JSON.parse(el.getAttribute("data-melt")),
+      shapes: el.querySelectorAll(".m-shape"),
+      drops: el.querySelectorAll(".m-drop"),
+      eyes: el.querySelectorAll(".m-eye"),
+      smile: el.querySelector(".m-smile"),
+    }));
+    bg.stalks = Array.from(root.querySelectorAll(".stalk"), (el) => ({
+      ...JSON.parse(el.getAttribute("data-stalk")),
+      paths: el.querySelectorAll(".st-path"),
+      cap: el.querySelector(".st-cap"),
+    }));
 
+    animateMotifs(toonTime());
     lookAtPointer();
     drawDrifters(0);
   }
@@ -807,8 +894,13 @@
       }
 
       if (name === "near") {
-        // Where the layer's canvas origin is on screen, for the flyers' eyes.
+        // Where the layer's canvas origin is on screen, for the snakes' eyes.
         const origin = { x: layer.shift.x - PAD, y: layer.shift.y - PAD };
+        for (const sn of bg.snakes) {
+          sn.x += sn.vx * dt;
+          wrap(sn, 130 * sn.s);
+          drawSnake(ctx, dpr, sn, t, tick, origin);
+        }
         for (const fl of bg.flyers) {
           fl.x += fl.vx * dt;
           drawFlyer(ctx, dpr, fl, t, tick, origin);
@@ -819,9 +911,13 @@
     }
   }
 
+  function animateMotifs(t) {
+    for (const m of bg.melts) meltFrame(m, t);
+    for (const s of bg.stalks) stalkFrame(s, t);
+  }
+
   // Each eye's pupil leans towards the pointer, worked out from where its
   // motif was placed rather than by asking the browser for its position.
-  // Twitchy eyes dart about it; sleepy ones sag towards the floor.
   function lookAtPointer() {
     const shift = bg.layers.mid ? bg.layers.mid.shift : { x: 0, y: 0 };
     for (const tr of bg.trackers) {
@@ -834,14 +930,7 @@
       const ly = (dx * sn + dy * c) / s;
       const d = Math.hypot(lx, ly) || 1;
       const k = Math.min(1, d / tr.reach) / d;
-      let px = lx * k * tr.mx;
-      let py = ly * k * tr.my;
-      if (tr.dart) {
-        px += hash(tickN * 7 + tr.seed) * tr.dart * 2;
-        py += hash(tickN * 3 + tr.seed) * tr.dart;
-      }
-      if (tr.droop) py = py * 0.5 + tr.my * 0.45;
-      tr.pupil.setAttribute("transform", `translate(${f(px)} ${f(py)})`);
+      tr.pupil.setAttribute("transform", `translate(${f(lx * k * tr.mx)} ${f(ly * k * tr.my)})`);
     }
   }
 
@@ -854,6 +943,9 @@
       const tr = bg.trackers[Math.floor(Math.random() * bg.trackers.length)];
       tr.el.classList.add("blink");
       tr.blinkUntil = tickN + 2;
+    }
+    if (bg.snakes.length && Math.random() < 0.15) {
+      bg.snakes[Math.floor(Math.random() * bg.snakes.length)].blinkUntil = tickN + 2;
     }
   }
 
@@ -977,14 +1069,6 @@
     if (!e.relatedTarget && cursor.el) cursor.el.classList.remove("is-live");
   });
 
-  // Nothing on the page is for selecting or dragging. A drag would also freeze
-  // the cartoon cursor (the browser stops sending pointer moves) while its own
-  // "can't drop here" sign follows the mouse. style.css sets user-select and
-  // -webkit-user-drag too; these catch what CSS cannot.
-  for (const type of ["dragstart", "selectstart"]) {
-    document.addEventListener(type, (e) => e.preventDefault());
-  }
-
   let resizeTimer = 0;
   addEventListener("resize", () => {
     clearTimeout(resizeTimer);
@@ -1043,6 +1127,7 @@
     setInterval(() => {
       if (document.hidden) return;
       tickN++;
+      animateMotifs(toonTime());
       lookAtPointer();
       blinkSomeone();
       boilCursor();
