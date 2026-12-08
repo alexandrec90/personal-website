@@ -27,15 +27,18 @@ serves as static assets. There is no build step. Open `site/index.html` in a bro
 preview it.
 
 **The look:** one screen of psychedelic 90s cartoon, with no scrolling and no menus.
-`site/psych.js` draws the wallpaper in three parallax layers (drifting stars, snakes
-slithering across, eyes that follow the pointer, melting smileys, mushrooms on snaky
-stems, spiral-eyed flowers, skulls sprouting mushrooms and flowers, and now and then a
-flyer crossing the screen: a cat on a rainbow, a UFO, a smiling cloud, a winged
-eyeball) and the jittery cartoon cursor. Drifting things are drawn on canvases; the
-fixed motifs are one SVG changed only 12 times a second, which is what keeps it fast.
-Everything a
-visitor can use is a *portal* (a mouth, an eye, a flower bud or a doorway) that stays
-shut until hovered or focused and then opens on what is inside. The comment at the top
+`site/psych.js` draws the wallpaper in three parallax layers (drifting stars and dots,
+eyes that follow the pointer, no two alike: sleepy, twitchy, bloodshot, lashed,
+spiral-pupilled..., and now and then a flyer crossing the screen: a pop-tart cat on a
+rainbow, a snake, a UFO, a smiling cloud, a winged eyeball) and the jittery cartoon
+cursor. Drifting things are drawn on canvases; the fixed eyes are one SVG changed only
+12 times a second, which is what keeps it fast. Nothing on the page can be selected or
+dragged. Everything a
+visitor can use is a *portal* (a sun, a mouth, an eye, a doorway, a wobbly-stemmed
+flower, a smiley and a skull sprouting dancing mushrooms, scattered and in different
+sizes) that stays shut until hovered or focused and then opens on what is inside: the
+resume (`site/docs/`, a standalone page), LinkedIn, GitHub, and slots for what is
+coming. The comment at the top
 of `site/index.html` explains them. `tests/test_site.py` fails on a link outside a
 portal, or a portal missing one of its parts.
 
