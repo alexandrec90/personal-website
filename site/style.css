@@ -20,8 +20,10 @@
   --throat: #4a0718;
   --display: "Luckiest Guy", "Cooper Black", "Arial Rounded MT Bold", "Trebuchet MS", system-ui, sans-serif;
   --body: "Trebuchet MS", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  /* The one size unit: everything scales with the screen, so it always fits. */
-  --u: min(1.3vw, 1.15vh);
+  /* The one size unit: everything scales with the screen, so it always fits.
+     Each portal multiplies it by its own --k, so they come in different sizes. */
+  --u0: min(1.3vw, 1.15vh);
+  --u: var(--u0);
 }
 
 * { box-sizing: border-box; }
@@ -41,6 +43,14 @@ body {
   line-height: 1.4;
   background: var(--ink);
 }
+
+/* Nothing here is for selecting or dragging out (psych.js blocks the rest). */
+html {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+html * { -webkit-user-drag: none; }
 
 /* --- the wallpaper (drawn by psych.js) ---------------------------------- */
 
@@ -74,16 +84,14 @@ body {
  * 12 times a second, however many motifs move. tests/test_site.py holds to it.
  */
 #psych-bg .jit,
-#psych-bg .spin,
 #psych-bg .spiral,
-#psych-bg .blinker,
-#psych-bg .lid,
-#psych-bg .sprout {
+#psych-bg .throb,
+#psych-bg .lid {
   transform-box: fill-box;
   transform-origin: center;
 }
 
-/* 4 poses, each held 2/12 s. */
+/* How hard each eye shakes. The usual: 4 poses, each held 2/12 s. */
 #psych-bg .jit { animation: jit 0.6667s steps(1) infinite; }
 @keyframes jit {
   0% { transform: none; }
@@ -91,35 +99,52 @@ body {
   50% { transform: translate(-1.5px, 1px) rotate(-1deg); }
   75% { transform: translate(1px, 2px) rotate(0.6deg); }
 }
+/* Rattled: twice as far, a new pose every 1/12 s. */
+#psych-bg .jit-hard { animation: jit-hard 0.3333s steps(1) infinite; }
+@keyframes jit-hard {
+  0% { transform: translate(-3px, 2px) rotate(-2.5deg); }
+  25% { transform: translate(4px, -3px) rotate(2deg); }
+  50% { transform: translate(-2px, -4px) rotate(3deg); }
+  75% { transform: translate(3px, 3px) rotate(-1.5deg); }
+}
+/* Sleepy: a slow lurch, 2 poses, each held 8/12 s. */
+#psych-bg .jit-lazy { animation: jit-lazy 1.3333s steps(1) infinite; }
+@keyframes jit-lazy {
+  0% { transform: rotate(-1.5deg); }
+  50% { transform: translate(0, 2px) rotate(1deg); }
+}
 
-/* 28 steps, each held 3/12 s. */
-#psych-bg .spin { animation: spin 7s steps(28) infinite; }
-@keyframes spin { to { transform: rotate(360deg); } }
-
-/* Flowers' spiral eyes turn opposite ways: 8 steps, each held 3/12 s. */
+/* Spiral pupils and swirly irises turn: 8 steps, each held 3/12 s. */
 #psych-bg .spiral { animation: spin 2s steps(8) infinite; }
 #psych-bg .spiral-back { animation: spin-back 2s steps(8) infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
 @keyframes spin-back { to { transform: rotate(-360deg); } }
 
-/* Eyelids rest a little lowered and snap shut on a blink. */
+/* Dilated pupils throb: 2 poses, each held 6/12 s. */
+#psych-bg .throb { animation: throb 1s steps(1) infinite; }
+@keyframes throb {
+  0% { transform: none; }
+  50% { transform: scale(0.7); }
+}
+
+/* Each eyelid rests where psych.js put it (--rest), the top one hinged at the
+   top, the lower one at the bottom. */
 #psych-bg .lid {
   transform-origin: 50% 0;
-  transform: scaleY(0.3);
+  transform: scaleY(var(--rest, 0.3));
 }
-#psych-bg .blink .lid { transform: scaleY(1); }
-#psych-bg .blink .blinker { transform: scaleY(0.12); }
-
-/* What grows out of a skull's eye sockets sways from the socket:
-   3 poses, each held 8/12 s. */
-#psych-bg .sprout {
-  transform-origin: 50% 100%;
-  animation: sprout 2s steps(1) infinite;
+#psych-bg .lid-low { transform-origin: 50% 100%; }
+/* Dozing eyes' top lids sink, sink, then jerk awake: 4 poses over 4 s. */
+#psych-bg .dozing .lid:not(.lid-low) { animation: doze 4s steps(1) infinite; }
+@keyframes doze {
+  0% { transform: scaleY(var(--rest, 0.5)); }
+  50% { transform: scaleY(calc(var(--rest, 0.5) + 0.15)); }
+  75% { transform: scaleY(calc(var(--rest, 0.5) + 0.3)); }
+  91.667% { transform: scaleY(0.25); }
 }
-@keyframes sprout {
-  0% { transform: rotate(-7deg); }
-  33.333% { transform: rotate(2deg) scaleY(1.06); }
-  66.667% { transform: rotate(7deg); }
-}
+/* A blink: a lid that covers the whole eye, shown for two frames. */
+#psych-bg .lid-shut { opacity: 0; }
+#psych-bg .blink .lid-shut { opacity: 1; }
 
 /* --- the cursor (drawn by psych.js) -------------------------------------- */
 
@@ -243,23 +268,31 @@ html.toon-cursor * { cursor: none !important; }
 
 /* --- portals: shut until hovered or focused ------------------------------ */
 
-/* Where each portal sits. Centred on (--x, --y) with `translate`, which leaves
-   `transform` free for the wobble. */
-.slot-1 { --x: 25%; --y: 40%; }
-.slot-2 { --x: 75%; --y: 40%; }
-.slot-3 { --x: 24%; --y: 74%; }
-.slot-4 { --x: 76%; --y: 68%; }
+/* Where each portal sits and how big it is: scattered on purpose, not a grid.
+   Centred on (--x, --y) with `translate`, which leaves `transform` free for
+   the wobble; --k scales everything inside it. slot-1 is the sun, top left. */
+.slot-1 { --x: 15.5%; --y: 23%; --k: 1.05; }
+.slot-2 { --x: 41%; --y: 57%; --k: 1; }
+.slot-3 { --x: 40%; --y: 14%; --k: 0.65; }
+.slot-4 { --x: 68%; --y: 75%; --k: 0.75; }
+.slot-5 { --x: 86%; --y: 34%; --k: 0.85; }
+.slot-6 { --x: 17%; --y: 71%; --k: 0.8; }
+.slot-7 { --x: 62%; --y: 30%; --k: 0.9; }
 .slot-center { --x: 50%; --y: 58%; }
 
 @media (orientation: portrait) {
-  :root { --u: min(1.7vw, 1.15vh); }
-  .slot-1 { --x: 30%; --y: 28%; }
-  .slot-2 { --x: 68%; --y: 45%; }
-  .slot-3 { --x: 28%; --y: 64%; }
-  .slot-4 { --x: 74%; --y: 80%; }
+  :root { --u0: min(1.7vw, 1.15vh); }
+  .slot-1 { --x: 29%; --y: 13%; --k: 0.95; }
+  .slot-2 { --x: 29%; --y: 35%; --k: 0.85; }
+  .slot-3 { --x: 78%; --y: 10%; --k: 0.55; }
+  .slot-4 { --x: 44%; --y: 80%; --k: 0.7; }
+  .slot-5 { --x: 75%; --y: 52%; --k: 0.75; }
+  .slot-6 { --x: 27%; --y: 55%; --k: 0.7; }
+  .slot-7 { --x: 78%; --y: 29%; --k: 0.8; }
 }
 
 .portal {
+  --u: calc(var(--u0) * var(--k, 1));
   position: absolute;
   left: var(--x);
   top: var(--y);
@@ -455,83 +488,70 @@ a.portal .prize-note { color: var(--ink); background: var(--yellow); border: 2px
 .eye:is(:hover, :focus-visible, .is-open) .lid-top { transform: scaleY(0.17); }
 .eye:is(:hover, :focus-visible, .is-open) .lid-bottom { transform: scaleY(0.12); }
 
-/* --- the flower: a bud that blooms ------------------------------------------ */
+/* --- the sun: its face flips away ------------------------------------------- */
 
-.flower {
-  --r: calc(var(--u) * 7.5);   /* disc radius: where each petal is hinged */
-  --len: calc(var(--u) * 9.5); /* petal length: longer than --r, so a shut bud covers the disc */
-  width: calc(var(--u) * 34);
-  height: calc(var(--u) * 34);
-  animation: sway 3.2s steps(1) var(--d, 0s) infinite;
+.sun {
+  --rays: polygon(50% 0%, 59.1% 16.2%, 75% 6.7%, 74.7% 25.3%, 93.3% 25%, 83.8% 40.9%, 100% 50%, 83.8% 59.1%, 93.3% 75%, 74.7% 74.7%, 75% 93.3%, 59.1% 83.8%, 50% 100%, 40.9% 83.8%, 25% 93.3%, 25.3% 74.7%, 6.7% 75%, 16.2% 59.1%, 0% 50%, 16.2% 40.9%, 6.7% 25%, 25.3% 25.3%, 25% 6.7%, 40.9% 16.2%);
+  width: calc(var(--u) * 30);
+  height: calc(var(--u) * 30);
 }
-@keyframes sway {
-  0% { transform: rotate(-4deg); }
-  50% { transform: rotate(4deg); }
-}
-.flower-stem {
+/* Twelve rays, inked, turning slowly; faster while it is open. */
+.sun-rays {
   position: absolute;
-  left: 50%;
-  top: 50%;
+  inset: 0;
   z-index: -1;
-  width: calc(var(--u) * 1.8);
-  height: calc(var(--u) * 26);
-  translate: -50% 0;
-  background: var(--green);
-  border: calc(var(--u) * 0.35) solid var(--ink);
-  border-radius: 999px;
+  clip-path: var(--rays);
+  background: var(--ink);
+  animation: sun-turn 12s steps(48) infinite;
 }
-.flower-stem::after { /* leaf */
+.sun-rays::before {
   content: "";
   position: absolute;
-  left: 100%;
-  top: 55%;
-  width: calc(var(--u) * 6);
-  height: calc(var(--u) * 3);
-  background: var(--green);
-  border: calc(var(--u) * 0.35) solid var(--ink);
-  border-radius: 0 100% 0 100%;
-  rotate: -20deg;
+  inset: calc(var(--u) * 0.9);
+  clip-path: var(--rays);
+  background: repeating-conic-gradient(from -7.5deg, var(--yellow) 0 15deg, var(--orange) 15deg 30deg);
 }
-.flower-disc {
+@keyframes sun-turn { to { transform: rotate(360deg); } }
+.sun:is(:hover, :focus-visible, .is-open) .sun-rays { animation-duration: 3s; }
+
+/* What the face hides: the prize, on a hot red core. */
+.sun-disc,
+.sun-face {
   position: absolute;
   left: 50%;
   top: 50%;
+  width: 62%;
+  height: 62%;
+  translate: -50% -50%;
+  border-radius: 50%;
+}
+.sun-disc {
   z-index: 1;
   display: grid;
   place-items: center;
-  width: calc(var(--r) * 2);
-  height: calc(var(--r) * 2);
-  translate: -50% -50%;
-  border: calc(var(--u) * 0.4) solid var(--ink);
-  border-radius: 50%;
-  background: radial-gradient(circle, var(--yellow), var(--orange) 70%);
+  border: calc(var(--u) * 0.45) solid var(--ink);
+  background: radial-gradient(circle, var(--red), #a3122f 72%);
 }
-.flower .prize-name { font-size: calc(var(--u) * 2); }
+.sun .prize-name { font-size: calc(var(--u) * 2.4); }
 
-/* Each petal's base sits on the disc's edge. Shut, it is folded over the disc
-   (rotateX 180deg about its base); open, it lies flat, pointing out. */
-.petal {
-  position: absolute;
-  left: 50%;
-  top: 50%;
+/* The face: grinning, rosy, eyes up. It turns edge-on like a coin to let the
+   prize through, and between visits it puffs its cheeks now and then. */
+.sun-face {
   z-index: 2;
-  width: calc(var(--u) * 7.6);
-  height: var(--len);
-  margin-left: calc(var(--u) * -3.8);
-  margin-top: calc(var(--len) * -1);
-  transform-origin: 50% 100%;
-  transform: rotate(var(--a)) translateY(calc(var(--r) * -1)) perspective(600px) rotateX(180deg);
   pointer-events: none;
-  background: var(--pink);
-  border: calc(var(--u) * 0.4) solid var(--ink);
-  border-radius: 50% 50% 45% 45% / 65% 65% 35% 35%;
-  box-shadow: inset calc(var(--u) * 0.8) calc(var(--u) * 0.8) 0 rgba(255, 255, 255, 0.35);
-  transition: transform 0.36s steps(4, end);
-  transition-delay: calc(var(--i) * 25ms);
+  background: center / 100% 100% no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='47.5' fill='%23ffd23a' stroke='%230a0a0a' stroke-width='4'/%3E%3Cpath d='M20 30Q30 14 48 12' fill='none' stroke='%23fff6c2' stroke-width='5' stroke-linecap='round'/%3E%3Cpath d='M24 32Q33 24 42 30M58 30Q67 24 76 32' fill='none' stroke='%230a0a0a' stroke-width='3' stroke-linecap='round'/%3E%3Cellipse cx='35' cy='44' rx='8' ry='10' fill='%23f6efe6' stroke='%230a0a0a' stroke-width='3'/%3E%3Cellipse cx='65' cy='44' rx='8' ry='10' fill='%23f6efe6' stroke='%230a0a0a' stroke-width='3'/%3E%3Ccircle cx='36' cy='41' r='4.5' fill='%230a0a0a'/%3E%3Ccircle cx='66' cy='41' r='4.5' fill='%230a0a0a'/%3E%3Ccircle cx='34.5' cy='39.5' r='1.6' fill='%23fff'/%3E%3Ccircle cx='64.5' cy='39.5' r='1.6' fill='%23fff'/%3E%3Cellipse cx='24' cy='60' rx='8' ry='5' fill='%23ff7eb6'/%3E%3Cellipse cx='76' cy='60' rx='8' ry='5' fill='%23ff7eb6'/%3E%3Cpath d='M30 60Q50 86 70 60Q50 68 30 60Z' fill='%234a0718' stroke='%230a0a0a' stroke-width='3' stroke-linejoin='round'/%3E%3Cpath d='M42 71Q50 66 58 71Q54 77 50 77Q46 77 42 71Z' fill='%23ff7eb6'/%3E%3C/svg%3E");
+  transform: perspective(600px) rotateY(0deg);
+  transition: transform 0.25s steps(3, end);
+  animation: puff 6s steps(1) var(--d, 0s) infinite;
 }
-.petal:nth-child(even) { background: var(--purple); }
-.flower:is(:hover, :focus-visible, .is-open) .petal {
-  transform: rotate(var(--a)) translateY(calc(var(--r) * -1)) perspective(600px) rotateX(0deg);
+@keyframes puff {
+  0%, 86%, 96%, 100% { scale: 1; }
+  88%, 94% { scale: 1.06 0.97; }
+  91% { scale: 0.97 1.05; }
+}
+.sun:is(:hover, :focus-visible, .is-open) .sun-face {
+  animation: none;
+  transform: perspective(600px) rotateY(90deg);
 }
 
 /* --- the doorway: the door swings open -------------------------------------- */
@@ -618,6 +638,224 @@ a.portal .prize-note { color: var(--ink); background: var(--yellow); border: 2px
 .door-steps::after { content: ""; }
 .door-steps::before { top: 100%; left: -10%; right: -10%; }
 .door-steps::after { top: 200%; left: -20%; right: -20%; }
+
+/* --- wobbly stems: a chain of joints, each swaying on the one below -------- */
+
+/* A .stalk is the root; every .seg inside it is one joint, sitting on top of
+   the joint that holds it, so their sways add up into a wave climbing the stem
+   the way the old background mushrooms moved. --sw is the stem's thickness,
+   --sl a joint's length, --stem its colour. */
+.stalk {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+.seg {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: var(--sw);
+  height: var(--sl);
+  translate: -50% 0;
+  transform-origin: 50% 100%;
+  background: var(--stem, var(--green));
+  border: calc(var(--u) * 0.3) solid var(--ink);
+  border-radius: 999px;
+  animation: wiggle var(--wig, 1.5s) steps(6) var(--lag, 0s) infinite alternate;
+}
+.seg .seg { bottom: calc(100% - var(--sw) * 0.6); --lag: calc(var(--wig, 1.5s) * -0.25); }
+.seg .seg .seg { --lag: calc(var(--wig, 1.5s) * -0.5); }
+.seg .seg .seg .seg { --lag: calc(var(--wig, 1.5s) * -0.75); }
+@keyframes wiggle {
+  from { transform: rotate(calc(var(--amp, 7deg) * -1)); }
+  to { transform: rotate(var(--amp, 7deg)); }
+}
+
+/* --- the flower: its face flips away ---------------------------------------- */
+
+.flower {
+  --sw: calc(var(--u) * 1.6);
+  --sl: calc(var(--u) * 4.2);
+  width: calc(var(--u) * 24);
+  height: calc(var(--u) * 34);
+}
+.flower-mound {
+  position: absolute;
+  left: 18%;
+  right: 18%;
+  bottom: 0;
+  height: calc(var(--u) * 4);
+  background: var(--green);
+  border: calc(var(--u) * 0.35) solid var(--ink);
+  border-radius: 50% 50% 12% 12% / 100% 100% 12% 12%;
+}
+.flower > .stalk {
+  left: 50%;
+  bottom: calc(var(--u) * 3);
+}
+.flower-head {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% - var(--u) * 8);
+  width: calc(var(--u) * 16);
+  height: calc(var(--u) * 16);
+  translate: -50% 0;
+}
+.petals {
+  position: absolute;
+  inset: -22%;
+  background: center / 100% 100% no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-50 -50 100 100'%3E%3Cg stroke='%230a0a0a' stroke-width='3'%3E%3Cellipse cy='-30' rx='10' ry='19' fill='%23ff7eb6'/%3E%3Cellipse cy='-30' rx='10' ry='19' fill='%23c65ee8' transform='rotate(36)'/%3E%3Cellipse cy='-30' rx='10' ry='19' fill='%23ff7eb6' transform='rotate(72)'/%3E%3Cellipse cy='-30' rx='10' ry='19' fill='%23c65ee8' transform='rotate(108)'/%3E%3Cellipse cy='-30' rx='10' ry='19' fill='%23ff7eb6' transform='rotate(144)'/%3E%3Cellipse cy='-30' rx='10' ry='19' fill='%23c65ee8' transform='rotate(180)'/%3E%3Cellipse cy='-30' rx='10' ry='19' fill='%23ff7eb6' transform='rotate(216)'/%3E%3Cellipse cy='-30' rx='10' ry='19' fill='%23c65ee8' transform='rotate(252)'/%3E%3Cellipse cy='-30' rx='10' ry='19' fill='%23ff7eb6' transform='rotate(288)'/%3E%3Cellipse cy='-30' rx='10' ry='19' fill='%23c65ee8' transform='rotate(324)'/%3E%3C/g%3E%3C/svg%3E");
+  animation: sun-turn 14s steps(40) infinite;
+}
+.flower-disc,
+.flower-face {
+  position: absolute;
+  inset: 14%;
+  border-radius: 50%;
+}
+.flower-disc {
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  border: calc(var(--u) * 0.4) solid var(--ink);
+  background: radial-gradient(circle, var(--orange), #c2410c 75%);
+}
+.flower .prize-name { font-size: calc(var(--u) * 1.8); }
+.flower-face {
+  z-index: 2;
+  pointer-events: none;
+  background: center / 100% 100% no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='47.5' fill='%23ffc21a' stroke='%230a0a0a' stroke-width='4'/%3E%3Cpath d='M26 44Q34 32 42 44M58 44Q66 32 74 44' fill='none' stroke='%230a0a0a' stroke-width='4.5' stroke-linecap='round'/%3E%3Cellipse cx='22' cy='58' rx='8' ry='5' fill='%23ff7eb6'/%3E%3Cellipse cx='78' cy='58' rx='8' ry='5' fill='%23ff7eb6'/%3E%3Cpath d='M28 58Q50 88 72 58Q50 66 28 58Z' fill='%234a0718' stroke='%230a0a0a' stroke-width='3.5' stroke-linejoin='round'/%3E%3Cpath d='M41 71Q50 65 59 71Q55 78 50 78Q45 78 41 71Z' fill='%23ff7eb6'/%3E%3C/svg%3E");
+  transform: perspective(600px) rotateY(0deg);
+  transition: transform 0.25s steps(3, end);
+}
+.flower:is(:hover, :focus-visible, .is-open) .flower-face { transform: perspective(600px) rotateY(90deg); }
+
+/* --- the smiley: it opens its mouth ---------------------------------------- */
+
+.smiley {
+  width: calc(var(--u) * 22);
+  height: calc(var(--u) * 22);
+  animation: bob 2.4s steps(1) var(--d, 0s) infinite;
+}
+@keyframes bob {
+  0% { transform: rotate(-3deg); }
+  50% { transform: translateY(calc(var(--u) * -0.6)) rotate(3deg); }
+}
+.smiley-face {
+  position: absolute;
+  inset: 0;
+  background: center / 100% 100% no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='47' fill='%23ffc21a' stroke='%230a0a0a' stroke-width='4.5'/%3E%3Cpath d='M18 36Q24 18 44 12' fill='none' stroke='%23fff6c2' stroke-width='6' stroke-linecap='round'/%3E%3Cellipse cx='35' cy='36' rx='5.5' ry='10' fill='%230a0a0a'/%3E%3Cellipse cx='65' cy='36' rx='5.5' ry='10' fill='%230a0a0a'/%3E%3Ccircle cx='33.5' cy='32' r='2' fill='%23fff'/%3E%3Ccircle cx='63.5' cy='32' r='2' fill='%23fff'/%3E%3C/svg%3E");
+}
+.smiley-smile {
+  position: absolute;
+  left: 22%;
+  right: 22%;
+  top: 46%;
+  height: 26%;
+  z-index: 2;
+  pointer-events: none;
+  border-bottom: calc(var(--u) * 0.7) solid var(--ink);
+  border-radius: 0 0 50% 50% / 0 0 100% 100%;
+  transition: opacity 0.16s steps(2, end);
+}
+.smiley-mouth {
+  position: absolute;
+  left: 14%;
+  right: 14%;
+  top: 52%;
+  height: 38%;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border: calc(var(--u) * 0.5) solid var(--ink);
+  border-radius: 12% 12% 50% 50% / 14% 14% 100% 100%;
+  background: radial-gradient(ellipse at 50% 30%, #8c1230, var(--throat) 70%);
+  transform-origin: 50% 0;
+  transform: scaleY(0);
+  transition: transform 0.24s steps(3, end);
+}
+.smiley .prize-name { font-size: calc(var(--u) * 1.9); }
+.smiley:is(:hover, :focus-visible, .is-open) .smiley-mouth { transform: scaleY(1); }
+.smiley:is(:hover, :focus-visible, .is-open) .smiley-smile { opacity: 0; }
+
+/* --- the skull: its jaws come apart ------------------------------------------ */
+
+.skull {
+  --sw: calc(var(--u) * 1.1);
+  --sl: calc(var(--u) * 2.6);
+  --wig: 0.75s;
+  --amp: 14deg;
+  width: calc(var(--u) * 20);
+  height: calc(var(--u) * 26);
+}
+.skull-throat {
+  position: absolute;
+  left: 20%;
+  right: 20%;
+  top: 46%;
+  height: 46%;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  border: calc(var(--u) * 0.4) solid var(--ink);
+  border-radius: 40%;
+  background: radial-gradient(circle at 50% 50%, #3b1460, #120626 70%);
+}
+.skull .prize-name { font-size: calc(var(--u) * 1.9); }
+.skull-head,
+.skull-jaw {
+  position: absolute;
+  z-index: 2;
+  background: center / 100% 100% no-repeat;
+  transition: transform 0.24s steps(3, end);
+}
+.skull-head {
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 75%;
+  transform-origin: 50% 100%;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 98' preserveAspectRatio='none'%3E%3Cpath d='M10 50C4 6 96 6 90 50C90 62 82 70 76 72L76 86L24 86L24 72C18 70 10 62 10 50Z' fill='%23f6efe6' stroke='%230a0a0a' stroke-width='4' stroke-linejoin='round'/%3E%3Cpath d='M62 18L57 27L63 32' fill='none' stroke='%230a0a0a' stroke-width='2.5' stroke-linecap='round'/%3E%3Cellipse cx='34' cy='50' rx='11' ry='12' fill='%230a0a0a'/%3E%3Cellipse cx='66' cy='50' rx='11' ry='12' fill='%230a0a0a'/%3E%3Cpath d='M50 62L45 72H55Z' fill='%230a0a0a'/%3E%3Crect x='26' y='83' width='48' height='13' rx='2' fill='%23f6efe6' stroke='%230a0a0a' stroke-width='3'/%3E%3Cpath d='M34 83V96M42 83V96M50 83V96M58 83V96M66 83V96' stroke='%230a0a0a' stroke-width='2.5'/%3E%3C/svg%3E");
+}
+.skull-jaw {
+  left: 16%;
+  right: 16%;
+  top: 73%;
+  height: 24%;
+  transform-origin: 50% 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 50' preserveAspectRatio='none'%3E%3Cpath d='M4 4H96V20C96 40 76 48 50 48C24 48 4 40 4 20Z' fill='%23f6efe6' stroke='%230a0a0a' stroke-width='4' stroke-linejoin='round'/%3E%3Crect x='18' y='2' width='64' height='14' rx='2' fill='%23f6efe6' stroke='%230a0a0a' stroke-width='3'/%3E%3Cpath d='M29 2V16M40 2V16M51 2V16M62 2V16M72 2V16' stroke='%230a0a0a' stroke-width='2.5'/%3E%3C/svg%3E");
+}
+.skull:is(:hover, :focus-visible, .is-open) .skull-head { transform: translateY(-22%) rotate(-5deg); }
+.skull:is(:hover, :focus-visible, .is-open) .skull-jaw { transform: translateY(45%) rotate(4deg); }
+
+/* What grows out of the eye sockets, dancing on their stems. */
+.sprout-l { left: 34%; top: 50%; rotate: -26deg; --stem: var(--paper); }
+.sprout-r { left: 66%; top: 50%; rotate: 24deg; --wig: 0.9s; }
+.mush-cap,
+.bloom {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+}
+.mush-cap {
+  bottom: 70%;
+  width: calc(var(--u) * 5.5);
+  height: calc(var(--u) * 3.4);
+  border: calc(var(--u) * 0.35) solid var(--ink);
+  border-radius: 50% 50% 18% 18% / 100% 100% 20% 20%;
+  background:
+    radial-gradient(circle at 30% 50%, var(--paper) 0 12%, transparent 13%),
+    radial-gradient(circle at 62% 30%, var(--paper) 0 10%, transparent 11%),
+    radial-gradient(circle at 78% 66%, var(--paper) 0 8%, transparent 9%),
+    var(--red);
+}
+.bloom {
+  bottom: calc(100% - var(--u) * 2.5);
+  width: calc(var(--u) * 5.5);
+  height: calc(var(--u) * 5.5);
+  background: center / 100% 100% no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-50 -50 100 100'%3E%3Cg fill='%23ff7eb6' stroke='%230a0a0a' stroke-width='5'%3E%3Ccircle cy='-28' r='18'/%3E%3Ccircle cx='24' cy='-14' r='18'/%3E%3Ccircle cx='24' cy='14' r='18'/%3E%3Ccircle cy='28' r='18'/%3E%3Ccircle cx='-24' cy='14' r='18'/%3E%3Ccircle cx='-24' cy='-14' r='18'/%3E%3C/g%3E%3Ccircle r='15' fill='%23ff8a1c' stroke='%230a0a0a' stroke-width='5'/%3E%3C/svg%3E");
+}
 
 @media (max-width: 560px) and (orientation: portrait) {
   .chrome { -webkit-text-stroke-width: 1.5px; }

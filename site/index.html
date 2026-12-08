@@ -16,7 +16,12 @@
   <!--
     One screen, no menus. Everything a visitor can use is a *portal*: an object that
     stays shut until hovered or focused, then opens on the .prize inside it.
-    Four kinds: a mouth, an eye, a flower and a doorway. Each sits in a .slot-N.
+    Seven kinds: a sun, a mouth, an eye, a doorway, a flower, a smiley and a skull.
+    Each sits in a .slot-N, which sets where it is and how big (style.css); slot-1,
+    top left, is the sun's. A .seg nested in a .seg is one more joint of a wobbly stem.
+
+    A link off the site, or to a document in site/docs/, opens in a new tab
+    (target="_blank" rel="noopener").
 
     A portal with nothing to download yet is a <span ... tabindex="0">. When the file
     exists, copy it to site/downloads/ (under 25 MB), turn that span into
@@ -26,7 +31,13 @@
   <main class="scene">
     <h1 class="sr-only">Your Name: software and games, hidden in the picture</h1>
 
-    <span class="portal eye slot-1" tabindex="0">
+    <span class="portal sun slot-1" tabindex="0">
+      <span class="sun-rays" aria-hidden="true"></span>
+      <span class="sun-disc"><span class="prize"><span class="prize-name">???</span><span class="prize-note">coming soon</span></span></span>
+      <span class="sun-face" aria-hidden="true"></span>
+    </span>
+
+    <span class="portal eye slot-3" tabindex="0">
       <span class="eye-white" aria-hidden="true"></span>
       <span class="eye-iris"><span class="prize"><span class="prize-name">???</span><span class="prize-note">coming soon</span></span></span>
       <span class="eye-lid lid-bottom" aria-hidden="true"></span>
@@ -40,25 +51,38 @@
       <span class="lip lip-bottom" aria-hidden="true"></span>
     </span>
 
-    <span class="portal flower slot-3" tabindex="0">
-      <span class="flower-stem" aria-hidden="true"></span>
-      <span class="flower-disc"><span class="prize"><span class="prize-name">???</span><span class="prize-note">coming soon</span></span></span>
-      <span class="petal" style="--a:0deg;--i:0" aria-hidden="true"></span>
-      <span class="petal" style="--a:45deg;--i:1" aria-hidden="true"></span>
-      <span class="petal" style="--a:90deg;--i:2" aria-hidden="true"></span>
-      <span class="petal" style="--a:135deg;--i:3" aria-hidden="true"></span>
-      <span class="petal" style="--a:180deg;--i:4" aria-hidden="true"></span>
-      <span class="petal" style="--a:225deg;--i:5" aria-hidden="true"></span>
-      <span class="petal" style="--a:270deg;--i:6" aria-hidden="true"></span>
-      <span class="petal" style="--a:315deg;--i:7" aria-hidden="true"></span>
-    </span>
-
     <span class="portal door slot-4" tabindex="0">
       <span class="door-arch" aria-hidden="true"></span>
       <span class="door-inside"><span class="prize"><span class="prize-name">Games</span><span class="prize-note">coming soon</span></span></span>
       <span class="door-leaf" aria-hidden="true"></span>
       <span class="door-steps" aria-hidden="true"></span>
     </span>
+
+    <a class="portal flower slot-5" href="docs/alex-charbonneau-resume.html" target="_blank" rel="noopener">
+      <span class="flower-mound" aria-hidden="true"></span>
+      <span class="stalk"><span class="seg"><span class="seg"><span class="seg"><span class="seg">
+        <span class="flower-head">
+          <span class="petals" aria-hidden="true"></span>
+          <span class="flower-disc"><span class="prize"><span class="prize-name">Resume</span><span class="prize-note">open</span></span></span>
+          <span class="flower-face" aria-hidden="true"></span>
+        </span>
+      </span></span></span></span></span>
+    </a>
+
+    <a class="portal smiley slot-6" href="https://www.linkedin.com/in/alexandre-c-297ba349/" target="_blank" rel="noopener">
+      <span class="smiley-face" aria-hidden="true"></span>
+      <span class="smiley-mouth"><span class="prize"><span class="prize-name">LinkedIn</span><span class="prize-note">visit</span></span></span>
+      <span class="smiley-smile" aria-hidden="true"></span>
+    </a>
+
+    <a class="portal skull slot-7" href="https://github.com/alexandrec90" target="_blank" rel="noopener">
+      <span class="skull-throat"><span class="prize"><span class="prize-name">GitHub</span><span class="prize-note">visit</span></span></span>
+      <span class="skull-jaw" aria-hidden="true"></span>
+      <span class="skull-head" aria-hidden="true">
+        <span class="stalk dance sprout-l"><span class="seg"><span class="seg"><span class="seg"><span class="seg"><span class="mush-cap"></span></span></span></span></span></span>
+        <span class="stalk dance sprout-r"><span class="seg"><span class="seg"><span class="seg"><span class="seg"><span class="bloom"></span></span></span></span></span></span>
+      </span>
+    </a>
 
     <footer class="credit">&copy; 2026 Your Name</footer>
   </main>
