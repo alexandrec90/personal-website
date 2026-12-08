@@ -413,7 +413,9 @@ def test_home_page_has_one_portal_of_each_kind():
 
 def test_home_page_puts_the_sun_top_left():
     html = (SITE / "index.html").read_text(encoding="utf-8")
-    slot = slot_settings((SITE / "style.css").read_text(encoding="utf-8"))[portal_slots(html)["sun"]]
+    slot = slot_settings((SITE / "style.css").read_text(encoding="utf-8"))[
+        portal_slots(html)["sun"]
+    ]
     assert float(slot["--x"].rstrip("%")) < 30
     assert float(slot["--y"].rstrip("%")) < 35
 
