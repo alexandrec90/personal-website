@@ -226,18 +226,6 @@ html.toon-cursor * { cursor: none !important; }
     1px -1px 0 var(--ink), -1px 1px 0 var(--ink);
 }
 
-.credit {
-  position: absolute;
-  right: calc(var(--u) * 1.5);
-  bottom: calc(var(--u) * 1.2);
-  padding: 2px 12px;
-  font-size: max(11px, var(--u));
-  color: var(--paper);
-  background: var(--ink);
-  border: 2px solid var(--paper);
-  border-radius: 999px;
-}
-
 /* --- chrome lettering ---------------------------------------------------- */
 
 .chrome {
@@ -451,6 +439,25 @@ a.portal .prize-note { color: var(--ink); background: var(--yellow); border: 2px
   background: radial-gradient(circle closest-side, #1b0b1f 0 68%, var(--ink) 68% 72%, var(--yellow) 72% 86%, var(--orange) 86% 93%, var(--ink) 93%);
 }
 .eye .prize-name { font-size: calc(var(--u) * 2.1); }
+/* The lids live inside the almond: clipped to it, they slide up and down into
+   the socket, so their edges always meet the eye's outline instead of
+   squashing towards the corners of the box and floating off it. The polygon
+   traces the eye-white's curves (Q 100,-48 and Q 100,148 on 200x100). */
+.eye-lids {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  clip-path: polygon(1% 50%, 10.8% 32.4%, 20.6% 18.6%, 30.4% 8.8%, 40.2% 3%, 50% 1%, 59.8% 3%, 69.6% 8.8%, 79.4% 18.6%, 89.2% 32.4%, 99% 50%, 89.2% 67.6%, 79.4% 81.4%, 69.6% 91.2%, 59.8% 97%, 50% 99%, 40.2% 97%, 30.4% 91.2%, 20.6% 81.4%, 10.8% 67.6%);
+}
+/* The outline, drawn over the lids so it stays one unbroken line. */
+.eye-rim {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  background: center / 100% 100% no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 100' preserveAspectRatio='none'%3E%3Cpath d='M2 50Q100 -48 198 50Q100 148 2 50Z' fill='none' stroke='%230a0a0a' stroke-width='5' stroke-linejoin='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+}
 .eye-lid {
   position: absolute;
   left: 0;
@@ -474,7 +481,7 @@ a.portal .prize-note { color: var(--ink); background: var(--yellow); border: 2px
   height: 50%;
   transform-origin: 50% 100%;
   animation-name: twitch-bottom;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 50' preserveAspectRatio='none'%3E%3Cpath d='M2 0Q100 98 198 0Z' fill='%23c65ee8' stroke='%230a0a0a' stroke-width='4' stroke-linejoin='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 50' preserveAspectRatio='none'%3E%3Cpath d='M2 0Q100 20 198 0Q100 98 2 0Z' fill='%23c65ee8' stroke='%230a0a0a' stroke-width='4' stroke-linejoin='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
 }
 @keyframes twitch-top {
   0%, 90%, 98%, 100% { transform: none; }
@@ -485,8 +492,10 @@ a.portal .prize-note { color: var(--ink); background: var(--yellow); border: 2px
   92%, 96% { transform: scaleY(0.8); }
 }
 .eye:is(:hover, :focus-visible, .is-open) .eye-lid { animation: none; }
-.eye:is(:hover, :focus-visible, .is-open) .lid-top { transform: scaleY(0.17); }
-.eye:is(:hover, :focus-visible, .is-open) .lid-bottom { transform: scaleY(0.12); }
+/* Open: the top lid's edge rises to just over the iris and the bottom one
+   drops to a sliver along the lower rim, both still meeting the outline. */
+.eye:is(:hover, :focus-visible, .is-open) .lid-top { transform: translateY(-66%); }
+.eye:is(:hover, :focus-visible, .is-open) .lid-bottom { transform: translateY(72%); }
 
 /* --- the sun: its face flips away ------------------------------------------- */
 
@@ -534,16 +543,31 @@ a.portal .prize-note { color: var(--ink); background: var(--yellow); border: 2px
 }
 .sun .prize-name { font-size: calc(var(--u) * 2.4); }
 
-/* The face: grinning, rosy, eyes up. It turns edge-on like a coin to let the
-   prize through, and between visits it puffs its cheeks now and then. */
+/* The face: befuddled. One brow shot up, the other knotted, a wobbly mouth, a
+   bead of sweat, and hypnotic spiral eyes (the ::before and ::after, so they
+   can spin, each its own way). It turns edge-on like a coin to let the prize
+   through, and between visits it puffs its cheeks now and then. */
 .sun-face {
   z-index: 2;
   pointer-events: none;
-  background: center / 100% 100% no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='47.5' fill='%23ffd23a' stroke='%230a0a0a' stroke-width='4'/%3E%3Cpath d='M20 30Q30 14 48 12' fill='none' stroke='%23fff6c2' stroke-width='5' stroke-linecap='round'/%3E%3Cpath d='M24 32Q33 24 42 30M58 30Q67 24 76 32' fill='none' stroke='%230a0a0a' stroke-width='3' stroke-linecap='round'/%3E%3Cellipse cx='35' cy='44' rx='8' ry='10' fill='%23f6efe6' stroke='%230a0a0a' stroke-width='3'/%3E%3Cellipse cx='65' cy='44' rx='8' ry='10' fill='%23f6efe6' stroke='%230a0a0a' stroke-width='3'/%3E%3Ccircle cx='36' cy='41' r='4.5' fill='%230a0a0a'/%3E%3Ccircle cx='66' cy='41' r='4.5' fill='%230a0a0a'/%3E%3Ccircle cx='34.5' cy='39.5' r='1.6' fill='%23fff'/%3E%3Ccircle cx='64.5' cy='39.5' r='1.6' fill='%23fff'/%3E%3Cellipse cx='24' cy='60' rx='8' ry='5' fill='%23ff7eb6'/%3E%3Cellipse cx='76' cy='60' rx='8' ry='5' fill='%23ff7eb6'/%3E%3Cpath d='M30 60Q50 86 70 60Q50 68 30 60Z' fill='%234a0718' stroke='%230a0a0a' stroke-width='3' stroke-linejoin='round'/%3E%3Cpath d='M42 71Q50 66 58 71Q54 77 50 77Q46 77 42 71Z' fill='%23ff7eb6'/%3E%3C/svg%3E");
+  background: center / 100% 100% no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='47.5' fill='%23ffd23a' stroke='%230a0a0a' stroke-width='4'/%3E%3Cpath d='M14 38Q17 22 31 14' fill='none' stroke='%23fff6c2' stroke-width='5' stroke-linecap='round'/%3E%3Cpath d='M25 27Q34 15 44 24M56 34Q65 35 75 28' fill='none' stroke='%230a0a0a' stroke-width='3.2' stroke-linecap='round'/%3E%3Cellipse cx='22' cy='61' rx='7' ry='4.5' fill='%23ff7eb6'/%3E%3Cellipse cx='78' cy='61' rx='7' ry='4.5' fill='%23ff7eb6'/%3E%3Cpath d='M35 70Q39 64 44 69T53 69T61 68T67 63' fill='none' stroke='%230a0a0a' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M83 24Q88 32 83 36Q78 32 83 24Z' fill='%239fd8ff' stroke='%230a0a0a' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E");
   transform: perspective(600px) rotateY(0deg);
   transition: transform 0.25s steps(3, end);
   animation: puff 6s steps(1) var(--d, 0s) infinite;
 }
+.sun-face::before,
+.sun-face::after {
+  content: "";
+  position: absolute;
+  top: 34%;
+  width: 20%;
+  height: 20%;
+  background: center / 100% 100% no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='8.5' fill='%23f6efe6' stroke='%230a0a0a' stroke-width='3'/%3E%3Cpath d='M9 10a1 1 0 0 1 2 0a2 2 0 0 1 -4 0a3 3 0 0 1 6 0a4 4 0 0 1 -8 0a5 5 0 0 1 10 0' fill='none' stroke='%230a0a0a' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E");
+  animation: hypno 1s steps(12) infinite;
+}
+.sun-face::before { left: 25%; }
+.sun-face::after { left: 55%; animation-direction: reverse; }
+@keyframes hypno { to { transform: rotate(360deg); } }
 @keyframes puff {
   0%, 86%, 96%, 100% { scale: 1; }
   88%, 94% { scale: 1.06 0.97; }
@@ -746,38 +770,42 @@ a.portal .prize-note { color: var(--ink); background: var(--yellow); border: 2px
   inset: 0;
   background: center / 100% 100% no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='47' fill='%23ffc21a' stroke='%230a0a0a' stroke-width='4.5'/%3E%3Cpath d='M18 36Q24 18 44 12' fill='none' stroke='%23fff6c2' stroke-width='6' stroke-linecap='round'/%3E%3Cellipse cx='35' cy='36' rx='5.5' ry='10' fill='%230a0a0a'/%3E%3Cellipse cx='65' cy='36' rx='5.5' ry='10' fill='%230a0a0a'/%3E%3Ccircle cx='33.5' cy='32' r='2' fill='%23fff'/%3E%3Ccircle cx='63.5' cy='32' r='2' fill='%23fff'/%3E%3C/svg%3E");
 }
-.smiley-smile {
+/* The smile is a patch of face whose inked lower edge is the smile line, laid
+   exactly over a mouth of the same shape. Opening, the patch shortens, so the
+   smile lifts and flattens into the top lip, while the mouth under it widens
+   and deepens: the grin grows out of the smile rather than swapping for it. */
+.smiley-smile,
+.smiley-mouth {
   position: absolute;
   left: 22%;
   right: 22%;
   top: 46%;
   height: 26%;
+  border-radius: 0 0 50% 50% / 0 0 100% 100%;
+  transition-property: left, right, height;
+  transition-duration: 0.24s;
+  transition-timing-function: steps(3, end);
+}
+.smiley-smile {
   z-index: 2;
   pointer-events: none;
+  background: var(--yellow);
   border-bottom: calc(var(--u) * 0.7) solid var(--ink);
-  border-radius: 0 0 50% 50% / 0 0 100% 100%;
-  transition: opacity 0.16s steps(2, end);
 }
 .smiley-mouth {
-  position: absolute;
-  left: 14%;
-  right: 14%;
-  top: 52%;
-  height: 38%;
   z-index: 1;
   display: grid;
   place-items: center;
+  padding-top: 8%;
   overflow: hidden;
-  border: calc(var(--u) * 0.5) solid var(--ink);
-  border-radius: 12% 12% 50% 50% / 14% 14% 100% 100%;
+  border: calc(var(--u) * 0.6) solid var(--ink);
+  border-top: 0;
   background: radial-gradient(ellipse at 50% 30%, #8c1230, var(--throat) 70%);
-  transform-origin: 50% 0;
-  transform: scaleY(0);
-  transition: transform 0.24s steps(3, end);
 }
 .smiley .prize-name { font-size: calc(var(--u) * 1.9); }
-.smiley:is(:hover, :focus-visible, .is-open) .smiley-mouth { transform: scaleY(1); }
-.smiley:is(:hover, :focus-visible, .is-open) .smiley-smile { opacity: 0; }
+.smiley:is(:hover, :focus-visible, .is-open) :is(.smiley-smile, .smiley-mouth) { left: 15%; right: 15%; }
+.smiley:is(:hover, :focus-visible, .is-open) .smiley-smile { height: 7%; }
+.smiley:is(:hover, :focus-visible, .is-open) .smiley-mouth { height: 42%; }
 
 /* --- the skull: its jaws come apart ------------------------------------------ */
 
