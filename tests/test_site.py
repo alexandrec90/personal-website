@@ -80,7 +80,8 @@ def oversized_files(root: Path, limit: int) -> list[Path]:
 # hovered or focused, then opens on the prize inside. Each kind needs these parts.
 PORTAL_PARTS = {
     "mouth": ("mouth-throat", "prize", "lip-top", "lip-bottom"),
-    "eye": ("eye-white", "eye-iris", "prize", "lid-top", "lid-bottom"),
+    # The lids sit in `eye-lids`, which clips them to the eye, under `eye-rim`.
+    "eye": ("eye-white", "eye-iris", "prize", "eye-lids", "lid-top", "lid-bottom", "eye-rim"),
     "sun": ("sun-rays", "sun-disc", "prize", "sun-face"),
     "flower": ("seg", "flower-disc", "prize", "flower-face"),
     "smiley": ("smiley-face", "smiley-mouth", "prize", "smiley-smile"),
@@ -496,6 +497,13 @@ def test_tab_icon_is_an_svg_document():
     svg = (SITE / "favicon.svg").read_text(encoding="utf-8")
     assert svg.lstrip().startswith("<svg") and 'xmlns="http://www.w3.org/2000/svg"' in svg
     assert "viewBox=" in svg
+
+
+def test_home_page_shows_no_placeholder_credit():
+    # A "(c) 2026 Your Name" footer once sat in the corner of the scene.
+    html = (SITE / "index.html").read_text(encoding="utf-8")
+    assert "<footer" not in html.lower()
+    assert "&copy;" not in html and "\N{COPYRIGHT SIGN}" not in html
 
 
 def test_home_page_title():
