@@ -30,7 +30,7 @@ rewrite `uv.lock`. The other two because pytest lives in the `dev` extra: in a t
 no `.venv` yet, a bare `uv run` builds one without it and the run ends
 `No module named pytest`. `run_env` says why that tree's run drops `UV_NO_SYNC`.
 
-Stdlib only, for `.claude/rules/task-scripts.md`'s reason: the caller may be the machine's
+Stdlib only, for `.claude/rules/local-e2e.md`'s reason: the caller may be the machine's
 Python, not this project's. The junit report stays in `logs/e2e-junit.xml`.
 
 Usage:
@@ -156,6 +156,9 @@ def pytest_argv(report: Path, named: Sequence[str] = (), marker: str = MARKER) -
         "--tb=short",
         "-q",
         "-rfE",
+        # Not pytest's default: capturing file descriptors made a process's second `Tk()`
+        # fail half the runs, unable to read a Tcl library file that was there.
+        "--capture=sys",
         # This tier must not rewrite the last-failed set `run-tests.py` reads.
         "-p",
         "no:cacheprovider",
