@@ -458,30 +458,31 @@ a.portal .prize-note { color: var(--ink); background: var(--yellow); border: 2px
   pointer-events: none;
   background: center / 100% 100% no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 100' preserveAspectRatio='none'%3E%3Cpath d='M2 50Q100 -48 198 50Q100 148 2 50Z' fill='none' stroke='%230a0a0a' stroke-width='5' stroke-linejoin='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
 }
+/* Each lid is a three-frame flipbook (shut, half, open), stacked in one SVG
+   and stepped through with background-position. A real lid's edge always runs
+   corner to corner and only changes its arch: shut, both edges sag to meet
+   just under the middle; open, the top one arches over the top of the iris
+   and the bottom one hugs its lower edge. Sliding a shut lid away instead
+   lifts its edge off the corners, leaving a floating sliver. */
 .eye-lid {
   position: absolute;
-  left: 0;
-  right: 0;
+  inset: 0;
   pointer-events: none;
-  background: center / 100% 100% no-repeat;
-  transition: transform 0.24s steps(3, end);
+  background: 50% 0 / 100% 300% no-repeat;
+  transition: background-position 0.24s steps(3, jump-none);
   animation: 8s steps(1) var(--d, 0s) infinite;
 }
 .lid-top {
-  top: 0;
   z-index: 3;
-  height: 70%;
   transform-origin: 50% 0;
   animation-name: twitch-top;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 70' preserveAspectRatio='none'%3E%3Cpath d='M2 50Q100 -48 198 50Q100 70 2 50Z' fill='%23c65ee8' stroke='%230a0a0a' stroke-width='4' stroke-linejoin='round' vector-effect='non-scaling-stroke'/%3E%3Cpath d='M40 26Q90 6 140 14' fill='none' stroke='%23e6a8f7' stroke-width='5' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3Cpath d='M30 55L24 67M65 59L62 69M100 60V70M135 59L138 69M170 55L176 67' stroke='%230a0a0a' stroke-width='4' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 300' preserveAspectRatio='none'%3E%3Cg fill='%23c65ee8'%3E%3Cpath d='M0 0H200V50H198Q100 70 2 50H0Z'/%3E%3Cpath d='M0 100H200V150H198Q100 130 2 150H0Z'/%3E%3Cpath d='M0 200H200V250H198Q100 190 2 250H0Z'/%3E%3C/g%3E%3Cpath d='M40 26Q90 6 140 14M50 122Q95 110 140 116M74 210Q100 205 126 209' fill='none' stroke='%23e6a8f7' stroke-width='5' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3Cpath d='M2 50Q100 70 198 50M31 55L25 67M65 59L62 69M100 60V70M135 59L138 69M169 55L175 67M2 150Q100 130 198 150M31 145L26 154M65 141L63 150M100 140V149M135 141L137 150M169 145L174 154M2 250Q100 190 198 250M31 235L27 242M65 224L63 231M100 220V227M135 224L137 231M169 235L173 242' fill='none' stroke='%230a0a0a' stroke-width='4' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
 }
 .lid-bottom {
-  bottom: 0;
   z-index: 2;
-  height: 50%;
   transform-origin: 50% 100%;
   animation-name: twitch-bottom;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 50' preserveAspectRatio='none'%3E%3Cpath d='M2 0Q100 20 198 0Q100 98 2 0Z' fill='%23c65ee8' stroke='%230a0a0a' stroke-width='4' stroke-linejoin='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 300' preserveAspectRatio='none'%3E%3Cg fill='%23c65ee8'%3E%3Cpath d='M0 100V50H2Q100 70 198 50H200V100Z'/%3E%3Cpath d='M0 200V150H2Q100 200 198 150H200V200Z'/%3E%3Cpath d='M0 300V250H2Q100 330 198 250H200V300Z'/%3E%3C/g%3E%3Cpath d='M2 50Q100 70 198 50M2 150Q100 200 198 150M2 250Q100 330 198 250' fill='none' stroke='%230a0a0a' stroke-width='4' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
 }
 @keyframes twitch-top {
   0%, 90%, 98%, 100% { transform: none; }
@@ -492,10 +493,8 @@ a.portal .prize-note { color: var(--ink); background: var(--yellow); border: 2px
   92%, 96% { transform: scaleY(0.8); }
 }
 .eye:is(:hover, :focus-visible, .is-open) .eye-lid { animation: none; }
-/* Open: the top lid's edge rises to just over the iris and the bottom one
-   drops to a sliver along the lower rim, both still meeting the outline. */
-.eye:is(:hover, :focus-visible, .is-open) .lid-top { transform: translateY(-66%); }
-.eye:is(:hover, :focus-visible, .is-open) .lid-bottom { transform: translateY(72%); }
+/* Open: step to the last frame, through the half-open one. */
+.eye:is(:hover, :focus-visible, .is-open) .eye-lid { background-position: 50% 100%; }
 
 /* --- the sun: its face flips away ------------------------------------------- */
 
