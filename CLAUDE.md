@@ -6,7 +6,7 @@ personal website to distribute products
 
 | Layer | Choice |
 | --- | --- |
-| Language | Python 3.12 |
+| Language | Python 3.14 |
 | Tests | pytest |
 | Lint | ruff |
 
