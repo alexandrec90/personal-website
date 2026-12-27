@@ -45,3 +45,21 @@ updates:
         update-types:
           - "minor"
           - "patch"
+
+  # The hooks `.pre-commit-config.yaml` pins. One group with one pattern, never
+  # `update-types`: Dependabot cannot read the `v` a rev starts with as a version, so it
+  # cannot tell a major from a patch, and a hook's major arrives in this group too.
+  # devkit's own rev is ignored because adopting a devkit release moves it, together with
+  # the vendored files the drift hook compares against that rev.
+  - package-ecosystem: pre-commit
+    directory: /
+    schedule:
+      interval: weekly
+    assignees:
+      - alexandrec90
+    ignore:
+      - dependency-name: "*devkit*"
+    groups:
+      minor-and-patch:
+        patterns:
+          - "*"
